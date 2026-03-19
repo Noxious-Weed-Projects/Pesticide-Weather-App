@@ -8,6 +8,9 @@ namespace PesticideWeatherApp.Infrastructure;
 
 public sealed class NwsWeatherService(HttpClient httpClient, JsonSerializerOptions jsonOptions, IWeatherGraphicsBuilder graphicsBuilder) : INwsWeatherService
 {
+    private const string LiveObservationSource = "NWS live station observation";
+    private const string HourlyForecastFallbackSource = "NWS hourly forecast fallback";
+
     public async Task<ResolvedLocation> ResolveLocationAsync(GeoCoordinate coordinate, CancellationToken cancellationToken)
     {
         using var response = await CreateRequestAsync($"points/{coordinate.Latitude:F4},{coordinate.Longitude:F4}", cancellationToken);
@@ -50,7 +53,7 @@ public sealed class NwsWeatherService(HttpClient httpClient, JsonSerializerOptio
                     MetersPerSecondToMph(properties.WindGust),
                     DegreesToCardinal(properties.WindDirection?.Value),
                     properties.TextDescription ?? "Current observation",
-                    "NWS Station Observation",
+                    FormatObservationSource(firstStation, location.ForecastZoneName),
                     properties.Timestamp ?? DateTimeOffset.Now,
                     null,
                     true);
@@ -67,7 +70,7 @@ public sealed class NwsWeatherService(HttpClient httpClient, JsonSerializerOptio
             null,
             firstHour.WindDirection,
             firstHour.ShortForecast,
-            "NWS Hourly Forecast",
+            FormatHourlyFallbackSource(location.ForecastZoneName),
             firstHour.StartTime,
             firstHour.PrecipitationProbabilityPercent,
             true);
@@ -240,6 +243,20 @@ public sealed class NwsWeatherService(HttpClient httpClient, JsonSerializerOptio
     {
         return windSpeedMph <= 0.1 ? "Calm" : $"{Math.Round(windSpeedMph):0} mph {windDirection}";
     }
+
+    private static string FormatObservationSource(string stationIdentifier, string cityName)
+    {
+        var citySuffix = FormatCitySuffix(cityName);
+        return string.IsNullOrWhiteSpace(stationIdentifier)
+            ? $"{LiveObservationSource}{citySuffix}"
+            : $"{LiveObservationSource} ({stationIdentifier}){citySuffix}";
+    }
+
+    private static string FormatHourlyFallbackSource(string cityName) =>
+        $"{HourlyForecastFallbackSource}{FormatCitySuffix(cityName)} because no station observation was available";
+
+    private static string FormatCitySuffix(string cityName) =>
+        string.IsNullOrWhiteSpace(cityName) ? string.Empty : $" from {cityName}";
 
     private static AlertSeverity MapSeverity(string? severity) =>
         severity?.ToLowerInvariant() switch

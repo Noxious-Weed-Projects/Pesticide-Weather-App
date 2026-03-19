@@ -55,7 +55,7 @@
                         <Label Text="{Binding CurrentTemperature}" FontFamily="OpenSansSemibold" FontSize="34" TextColor="#22311F" />
                         <ProgressBar Progress="{Binding CurrentGraphicFill}" ProgressColor="{Binding CurrentGraphicAccent}" BackgroundColor="#F3ECDA" />
                         <Label Text="{Binding CurrentSummary}" FontSize="14" TextColor="#22311F" />
-                        <Label Text="{Binding CurrentSource}" FontSize="12" TextColor="#5B665A" />
+                        <Label Text="{Binding CurrentSource, StringFormat='Source: {0}'}" FontSize="12" TextColor="#5B665A" />
                     </VerticalStackLayout>
                 </Border>
 
