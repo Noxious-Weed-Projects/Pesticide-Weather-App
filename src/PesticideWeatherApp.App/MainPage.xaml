@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:PesticideWeatherApp.App"
+             x:Class="PesticideWeatherApp.App.MainPage"
+             x:DataType="local:MainPageViewModel"
+             BackgroundColor="#F4F0E4">
+    <ScrollView>
+        <VerticalStackLayout Padding="28" Spacing="18">
+            <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="16">
+                <VerticalStackLayout Grid.Row="0" Grid.Column="0" Spacing="4">
+                    <Label Text="Pesticide Weather App"
+                           FontFamily="OpenSansSemibold"
+                           FontSize="30"
+                           TextColor="#22311F" />
+                    <Label Text="{Binding StateTitle}" FontSize="16" TextColor="#4D5F4C" />
+                    <Label Text="{Binding LocationLabel}" FontSize="14" TextColor="#6A7263" />
+                </VerticalStackLayout>
+
+                <Button Grid.Row="0"
+                        Grid.Column="1"
+                        Text="Refresh"
+                        Command="{Binding RefreshCommand}"
+                        IsEnabled="{Binding IsNotBusy}"
+                        Padding="16,10"
+                        BackgroundColor="#355F39"
+                        TextColor="White"
+                        CornerRadius="16" />
+
+                <Label Grid.Row="1"
+                       Grid.Column="0"
+                       Grid.ColumnSpan="2"
+                       Text="{Binding LastUpdated}"
+                       FontSize="13"
+                       TextColor="#6E6A5C" />
+            </Grid>
+
+            <Border Stroke="#D5CEBC" StrokeThickness="1" BackgroundColor="#FFF9EC" Padding="18" StrokeShape="RoundRectangle 20">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="{Binding StateMessage}" FontSize="14" TextColor="#473F31" />
+                    <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" Color="#355F39" />
+                </VerticalStackLayout>
+            </Border>
+
+            <Grid IsVisible="{Binding HasSnapshot}" ColumnDefinitions="240,*" ColumnSpacing="18">
+                <Border Grid.Column="0"
+                        Padding="18"
+                        BackgroundColor="{Binding CurrentGraphicBackground}"
+                        Stroke="{Binding CurrentGraphicAccent}"
+                        StrokeThickness="1.5"
+                        StrokeShape="RoundRectangle 24">
+                    <VerticalStackLayout Spacing="10">
+                        <Label Text="{Binding CurrentGraphicLabel}" FontSize="14" TextColor="{Binding CurrentGraphicAccent}" />
+                        <Label Text="{Binding CurrentGraphicSymbol}" FontFamily="OpenSansSemibold" FontSize="28" TextColor="{Binding CurrentGraphicAccent}" />
+                        <Label Text="{Binding CurrentTemperature}" FontFamily="OpenSansSemibold" FontSize="34" TextColor="#22311F" />
+                        <ProgressBar Progress="{Binding CurrentGraphicFill}" ProgressColor="{Binding CurrentGraphicAccent}" BackgroundColor="#F3ECDA" />
+                        <Label Text="{Binding CurrentSummary}" FontSize="14" TextColor="#22311F" />
+                        <Label Text="{Binding CurrentSource}" FontSize="12" TextColor="#5B665A" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <VerticalStackLayout Grid.Column="1" Spacing="12">
+                    <Label Text="Operational Quick Facts" FontFamily="OpenSansSemibold" FontSize="18" TextColor="#22311F" />
+
+                    <FlexLayout Wrap="Wrap" Direction="Row" BindableLayout.ItemsSource="{Binding QuickFacts}">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="local:QuickFactItem">
+                                <Border Margin="0,0,12,12" WidthRequest="210" Padding="14" BackgroundColor="#FCF8EF" Stroke="#D7CFBD" StrokeShape="RoundRectangle 18">
+                                    <VerticalStackLayout Spacing="6">
+                                        <Label Text="{Binding Label}" FontSize="13" TextColor="#6A7263" />
+                                        <Label Text="{Binding Value}" FontFamily="OpenSansSemibold" FontSize="20" TextColor="#233321" />
+                                        <Label Text="{Binding Detail}" FontSize="12" TextColor="#5A6156" />
+                                    </VerticalStackLayout>
+                                </Border>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </FlexLayout>
+                </VerticalStackLayout>
+            </Grid>
+
+            <VerticalStackLayout IsVisible="{Binding HasAlerts}" Spacing="10">
+                <Label Text="Alerts and Spray Warnings" FontFamily="OpenSansSemibold" FontSize="18" TextColor="#22311F" />
+                <VerticalStackLayout BindableLayout.ItemsSource="{Binding AlertItems}" Spacing="10">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="local:DashboardAlertItem">
+                            <Border BackgroundColor="#FFFBF5" Stroke="{Binding AccentHex}" StrokeThickness="1.5" Padding="16" StrokeShape="RoundRectangle 18">
+                                <Grid ColumnDefinitions="8,*" ColumnSpacing="12">
+                                    <BoxView WidthRequest="8" HeightRequest="90" CornerRadius="4" Color="{Binding AccentHex}" />
+                                    <VerticalStackLayout Grid.Column="1" Spacing="4">
+                                        <Label Text="{Binding Title}" FontFamily="OpenSansSemibold" FontSize="16" TextColor="#233321" />
+                                        <Label Text="{Binding Source}" FontSize="12" TextColor="{Binding AccentHex}" />
+                                        <Label Text="{Binding Reason}" FontSize="13" TextColor="#3A4037" />
+                                        <Label Text="{Binding TimeContext}" FontSize="12" TextColor="#646C61" />
+                                    </VerticalStackLayout>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+
+            <VerticalStackLayout IsVisible="{Binding HasHourly}" Spacing="10">
+                <Label Text="Next Several Hours" FontFamily="OpenSansSemibold" FontSize="18" TextColor="#22311F" />
+                <HorizontalStackLayout Spacing="12" BindableLayout.ItemsSource="{Binding HourlyItems}">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="local:ForecastDisplayItem">
+                            <Border WidthRequest="210" Padding="14" BackgroundColor="{Binding GraphicBackgroundHex}" Stroke="{Binding GraphicAccentHex}" StrokeThickness="1" StrokeShape="RoundRectangle 18">
+                                <VerticalStackLayout Spacing="8">
+                                    <Label Text="{Binding Title}" FontFamily="OpenSansSemibold" FontSize="16" TextColor="#22311F" />
+                                    <Label Text="{Binding GraphicSymbol}" FontFamily="OpenSansSemibold" FontSize="20" TextColor="{Binding GraphicAccentHex}" />
+                                    <ProgressBar Progress="{Binding GraphicFill}" ProgressColor="{Binding GraphicAccentHex}" BackgroundColor="#F3ECDA" />
+                                    <Label Text="{Binding Meta}" FontSize="13" TextColor="#374137" />
+                                    <Label Text="{Binding Rain}" FontSize="13" TextColor="#374137" />
+                                    <Label Text="{Binding Detail}" FontSize="12" TextColor="#4E5A4E" />
+                                </VerticalStackLayout>
+                            </Border>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </HorizontalStackLayout>
+            </VerticalStackLayout>
+
+            <VerticalStackLayout IsVisible="{Binding HasDaily}" Spacing="10">
+                <Label Text="Detailed Forecast" FontFamily="OpenSansSemibold" FontSize="18" TextColor="#22311F" />
+                <VerticalStackLayout BindableLayout.ItemsSource="{Binding DailyItems}" Spacing="10">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="local:ForecastDisplayItem">
+                            <Border Padding="16" BackgroundColor="#FCF8EF" Stroke="#D7CFBD" StrokeThickness="1" StrokeShape="RoundRectangle 18">
+                                <Grid ColumnDefinitions="120,*" ColumnSpacing="14">
+                                    <Border Padding="12" BackgroundColor="{Binding GraphicBackgroundHex}" Stroke="{Binding GraphicAccentHex}" StrokeThickness="1" StrokeShape="RoundRectangle 16">
+                                        <VerticalStackLayout Spacing="8">
+                                            <Label Text="{Binding GraphicSymbol}" FontFamily="OpenSansSemibold" FontSize="22" TextColor="{Binding GraphicAccentHex}" />
+                                            <ProgressBar Progress="{Binding GraphicFill}" ProgressColor="{Binding GraphicAccentHex}" BackgroundColor="#F3ECDA" />
+                                        </VerticalStackLayout>
+                                    </Border>
+                                    <VerticalStackLayout Grid.Column="1" Spacing="5">
+                                        <Label Text="{Binding Title}" FontFamily="OpenSansSemibold" FontSize="17" TextColor="#22311F" />
+                                        <Label Text="{Binding Meta}" FontSize="13" TextColor="#374137" />
+                                        <Label Text="{Binding Rain}" FontSize="13" TextColor="#374137" />
+                                        <Label Text="{Binding Detail}" FontSize="13" TextColor="#455044" />
+                                    </VerticalStackLayout>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>
