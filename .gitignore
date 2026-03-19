@@ -1,6 +1,10 @@
 .vs/
 .dotnet/
 .nuget/
+.localappdata/
+.certificates/
+artifacts/
+src/PesticideWeatherApp.App/BundleArtifacts/
 bin/
 obj/
 TestResults/

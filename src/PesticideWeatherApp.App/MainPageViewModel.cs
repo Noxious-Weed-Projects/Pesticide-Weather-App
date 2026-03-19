@@ -10,8 +10,8 @@ public sealed class MainPageViewModel(IWeatherDashboardService dashboardService)
     private Command? refreshCommand;
     private bool isBusy;
     private bool hasSnapshot;
-    private string stateTitle = "Rush County Weather";
-    private string stateMessage = "Load weather to validate GPS, retrieve NWS data, and check spray conditions.";
+    private string stateTitle = "Pesticide Weather App";
+    private string stateMessage = "Load weather to validate location, retrieve NWS data, and check spray conditions for Rush County, Kansas.";
     private string locationLabel = "Rush County, Kansas only";
     private string lastUpdated = "Not yet loaded";
     private string currentTemperature = "--";
@@ -144,7 +144,7 @@ public sealed class MainPageViewModel(IWeatherDashboardService dashboardService)
         try
         {
             IsBusy = true;
-            StateTitle = "Checking Rush County GPS";
+            StateTitle = "Checking Rush County location";
             StateMessage = "Resolving device location against NWS zone KSZ046 and loading live weather.";
 
             var result = await dashboardService.LoadAsync(CancellationToken.None);

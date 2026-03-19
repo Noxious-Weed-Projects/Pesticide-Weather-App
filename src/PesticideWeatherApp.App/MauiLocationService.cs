@@ -25,7 +25,7 @@ public sealed class MauiLocationService : ILocationService
                 return new LocationAcquisitionResult(
                     LocationAvailability.Unavailable,
                     null,
-                    "The device location could not be determined. Turn on Windows location access in Rush County and try again.");
+                    "The device location could not be determined. Turn on Windows location access and try again in Rush County, Kansas.");
             }
 
             return new LocationAcquisitionResult(
@@ -38,14 +38,14 @@ public sealed class MauiLocationService : ILocationService
             return new LocationAcquisitionResult(
                 LocationAvailability.Unavailable,
                 null,
-                "This Windows device does not expose GPS location to the app.");
+                "This Windows device does not expose location data to Pesticide Weather App.");
         }
         catch (FeatureNotEnabledException)
         {
             return new LocationAcquisitionResult(
                 LocationAvailability.Disabled,
                 null,
-                "Location services are turned off. Enable Windows location for Rush County weather.");
+                "Location services are turned off. Enable Windows location for Pesticide Weather App.");
         }
         catch (PermissionException)
         {
