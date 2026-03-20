@@ -31,11 +31,11 @@ public sealed class NwsWeatherServiceTests
                   "properties": {
                     "timestamp": "2026-03-19T15:00:00Z",
                     "textDescription": "Sunny",
-                    "temperature": { "value": 20.0 },
-                    "windSpeed": { "value": 4.4704 },
-                    "windDirection": { "value": 90.0 },
-                    "windGust": { "value": 8.9408 },
-                    "relativeHumidity": { "value": 55.0 }
+                    "temperature": { "value": 20.0, "unitCode": "wmoUnit:degC" },
+                    "windSpeed": { "value": 4.4704, "unitCode": "wmoUnit:m_s-1" },
+                    "windDirection": { "value": 90.0, "unitCode": "wmoUnit:degree_(angle)" },
+                    "windGust": { "value": 8.9408, "unitCode": "wmoUnit:m_s-1" },
+                    "relativeHumidity": { "value": 55.0, "unitCode": "wmoUnit:percent" }
                   }
                 }
                 """
@@ -44,6 +44,45 @@ public sealed class NwsWeatherServiceTests
         var result = await service.GetCurrentConditionsAsync(CreateLocation(), CancellationToken.None);
 
         Assert.Equal("NWS live station observation (KRSL) from La Crosse, KS", result.Source);
+        Assert.Equal(10, Math.Round(result.WindSpeedMph));
+        Assert.Equal(20, Math.Round(result.WindGustMph ?? 0));
+    }
+
+    [Fact]
+    public async Task GetCurrentConditionsAsync_ConvertsKilometersPerHourObservationWind_ToMilesPerHour()
+    {
+        var service = CreateService(new Dictionary<string, string>
+        {
+            ["https://api.weather.gov/stations"] = """
+                {
+                  "features": [
+                    {
+                      "properties": {
+                        "stationIdentifier": "KGBD"
+                      }
+                    }
+                  ]
+                }
+                """,
+            ["https://api.weather.gov/stations/KGBD/observations/latest"] = """
+                {
+                  "properties": {
+                    "timestamp": "2026-03-20T15:30:00Z",
+                    "textDescription": "Clear",
+                    "temperature": { "value": 20.0, "unitCode": "wmoUnit:degC" },
+                    "windSpeed": { "value": 20.376, "unitCode": "wmoUnit:km_h-1" },
+                    "windDirection": { "value": 330.0, "unitCode": "wmoUnit:degree_(angle)" },
+                    "windGust": { "value": null, "unitCode": "wmoUnit:km_h-1" },
+                    "relativeHumidity": { "value": 24.3, "unitCode": "wmoUnit:percent" }
+                  }
+                }
+                """
+        });
+
+        var result = await service.GetCurrentConditionsAsync(CreateLocation(), CancellationToken.None);
+
+        Assert.Equal(13, Math.Round(result.WindSpeedMph));
+        Assert.Equal("NW", result.WindDirection);
     }
 
     [Fact]

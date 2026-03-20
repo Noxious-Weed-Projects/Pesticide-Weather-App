@@ -49,8 +49,8 @@ public sealed class NwsWeatherService(HttpClient httpClient, JsonSerializerOptio
                 return new CurrentConditions(
                     CelsiusToFahrenheit(properties.Temperature.Value.Value),
                     properties.RelativeHumidity?.Value,
-                    MetersPerSecondToMph(properties.WindSpeed),
-                    MetersPerSecondToMph(properties.WindGust),
+                    ToMilesPerHour(properties.WindSpeed),
+                    ToMilesPerHour(properties.WindGust),
                     DegreesToCardinal(properties.WindDirection?.Value),
                     properties.TextDescription ?? "Current observation",
                     FormatObservationSource(firstStation, location.ForecastZoneName),
@@ -184,14 +184,19 @@ public sealed class NwsWeatherService(HttpClient httpClient, JsonSerializerOptio
 
     private static double CelsiusToFahrenheit(double value) => (value * 9d / 5d) + 32d;
 
-    private static double MetersPerSecondToMph(QuantifiedValue? value)
+    private static double ToMilesPerHour(QuantifiedValue? value)
     {
         if (value?.Value is null)
         {
             return 0;
         }
 
-        return value.Value.Value * 2.23693629d;
+        return value.UnitCode switch
+        {
+            "wmoUnit:km_h-1" => value.Value.Value * 0.621371192d,
+            "wmoUnit:kt" => value.Value.Value * 1.15077945d,
+            _ => value.Value.Value * 2.23693629d
+        };
     }
 
     private static string DegreesToCardinal(double? value)
@@ -334,5 +339,7 @@ public sealed class NwsWeatherService(HttpClient httpClient, JsonSerializerOptio
         [property: JsonPropertyName("windGust")] QuantifiedValue? WindGust,
         [property: JsonPropertyName("relativeHumidity")] QuantifiedValue? RelativeHumidity);
 
-    private sealed record QuantifiedValue([property: JsonPropertyName("value")] double? Value);
+    private sealed record QuantifiedValue(
+        [property: JsonPropertyName("value")] double? Value,
+        [property: JsonPropertyName("unitCode")] string? UnitCode);
 }
