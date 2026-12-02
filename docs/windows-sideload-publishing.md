@@ -93,10 +93,12 @@ Outage
 
 Location permission
 - On the first launch after a fresh install, Windows asks "Let Pesticide Weather App access your precise location?". Confirm the dashboard waits on "Finding the location" while the question is open, and loads after **Yes**. If the window was in the background and Windows did not ask, the dashboard says Windows has not asked yet; bring the window to the front, choose Refresh and confirm the question appears.
-- With no saved field in use, open Windows Settings, Privacy & security, Location and turn off **Let desktop apps access your location**. Windows treats this app as a desktop app, so its own switch in the list above has no effect. Restart the app and confirm the dashboard says "Location Needed", says location access is turned off, and points to Locations.
+- With no saved field in use, open Windows Settings, Privacy & security, Location and turn off **Pesticide Weather App** in the list under **Let apps access your location**. Windows treats this app as a regular app, so **Let desktop apps access your location** does not apply to it. Restart the app and confirm the dashboard says "Location Needed", says location access is turned off, and points to Locations.
 - On the Locations page choose **Fill in from this device**. Confirm it shows the same message and fills in nothing.
 - Turn the switch back on and confirm the dashboard loads again, by itself within a few minutes or on Refresh. Windows may ask the permission question again.
-- Repeat with **Location services** turned off instead.
+- Repeat with **Let apps access your location** turned off instead.
+- Repeat with **Location services** turned off instead. Windows asks to confirm with **Turn off**; until that is chosen the switch shows Off but location still works.
+- Turn off **Let desktop apps access your location** and confirm the app still loads the device's location. If it does not, Windows is treating the app as a desktop app on that machine, and the release notes need to say so.
 - The app must never show a location while access is off. It does not use the "last known location", which Windows can answer without the user's consent.
 
 Uninstall
