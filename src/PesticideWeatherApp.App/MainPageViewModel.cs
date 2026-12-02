@@ -5,8 +5,23 @@ using PesticideWeatherApp.Domain;
 
 namespace PesticideWeatherApp.App;
 
-public sealed class MainPageViewModel(IWeatherDashboardService dashboardService, ISpraySettingsStore settingsStore) : ObservableObject
+public sealed class MainPageViewModel(
+    IWeatherDashboardService dashboardService,
+    ISpraySettingsStore settingsStore,
+    TimeProvider timeProvider) : ObservableObject
 {
+    /// <summary>Spray conditions change within the hour, so an open dashboard reloads itself this often.</summary>
+    public static readonly TimeSpan RefreshInterval = TimeSpan.FromMinutes(15);
+
+    /// <summary>After a failed load, or while showing saved data, try again sooner.</summary>
+    public static readonly TimeSpan RetryInterval = TimeSpan.FromMinutes(3);
+
+    /// <summary>
+    /// A freshly loaded reading left on screen longer than this (the computer slept, or reloads keep
+    /// hanging) is hidden rather than shown as "now". Saved data has its own rules and banner.
+    /// </summary>
+    public static readonly TimeSpan HideFreshReadingAfter = TimeSpan.FromMinutes(30);
+
     private const int HourlyItemsShown = 12;
     private const string NoLocationLabel = "United States";
 
@@ -14,6 +29,10 @@ public sealed class MainPageViewModel(IWeatherDashboardService dashboardService,
     private bool isBusy;
     private bool reloadRequested;
     private bool hasSnapshot;
+    private DateTimeOffset? dataTime;
+    private DateTimeOffset? lastAttempt;
+    private bool lastLoadWasFresh;
+    private string savedDataNotice = string.Empty;
     private string stateTitle = "Pesticide Weather App";
     private string stateMessage = "Load weather to find your location, retrieve NWS data, and check spray conditions.";
     private string locationLabel = NoLocationLabel;
@@ -86,6 +105,21 @@ public sealed class MainPageViewModel(IWeatherDashboardService dashboardService,
         get => lastUpdated;
         private set => SetProperty(ref lastUpdated, value);
     }
+
+    /// <summary>Set while the dashboard shows saved data instead of a fresh load; empty otherwise.</summary>
+    public string SavedDataNotice
+    {
+        get => savedDataNotice;
+        private set
+        {
+            if (SetProperty(ref savedDataNotice, value))
+            {
+                OnPropertyChanged(nameof(IsShowingSavedData));
+            }
+        }
+    }
+
+    public bool IsShowingSavedData => SavedDataNotice.Length > 0;
 
     public string CurrentTemperature
     {
@@ -197,6 +231,27 @@ public sealed class MainPageViewModel(IWeatherDashboardService dashboardService,
         }
     }
 
+    /// <summary>
+    /// Called on a timer while the app is open: keeps the age of the data on screen current and
+    /// reloads when the data is due for a refresh.
+    /// </summary>
+    public async Task TickAsync()
+    {
+        UpdateAgeText();
+        HideReadingIfTooOld();
+
+        if (IsBusy || lastAttempt is not { } attempted)
+        {
+            return;
+        }
+
+        var due = lastLoadWasFresh ? RefreshInterval : RetryInterval;
+        if (timeProvider.GetUtcNow() - attempted >= due)
+        {
+            await LoadAsync();
+        }
+    }
+
     public async Task LoadAsync()
     {
         if (IsBusy)
@@ -222,10 +277,24 @@ public sealed class MainPageViewModel(IWeatherDashboardService dashboardService,
             StateTitle = "Loading weather";
             StateMessage = "Finding the location and loading National Weather Service data.";
 
-            var result = await dashboardService.LoadAsync(CancellationToken.None);
+            DashboardLoadResult result;
+            try
+            {
+                result = await dashboardService.LoadAsync(CancellationToken.None);
+            }
+            catch (Exception exception)
+            {
+                result = new DashboardLoadResult(DashboardStatus.Error, null, $"Weather data could not be loaded. {exception.Message}");
+            }
+
+            lastAttempt = timeProvider.GetUtcNow();
+            lastLoadWasFresh = result is { Status: DashboardStatus.Ready, Snapshot.IsSavedData: false };
+
             if (result.Status != DashboardStatus.Ready || result.Snapshot is null)
             {
                 HasSnapshot = false;
+                dataTime = null;
+                SavedDataNotice = string.Empty;
                 StateTitle = result.Status switch
                 {
                     DashboardStatus.OutOfArea => "Outside the Area Served",
@@ -234,7 +303,7 @@ public sealed class MainPageViewModel(IWeatherDashboardService dashboardService,
                 };
                 StateMessage = result.Message;
                 LocationLabel = NoLocationLabel;
-                LastUpdated = $"Attempted {DateTime.Now:g}";
+                LastUpdated = $"Attempted {timeProvider.GetLocalNow():g}";
                 FactorItems.Clear();
                 OutlookItems.Clear();
                 AlertItems.Clear();
@@ -246,7 +315,7 @@ public sealed class MainPageViewModel(IWeatherDashboardService dashboardService,
             }
 
             ApplySnapshot(result.Snapshot);
-            StateTitle = "Spray Dashboard";
+            StateTitle = result.Snapshot.IsSavedData ? "Spray Dashboard (saved data)" : "Spray Dashboard";
             StateMessage = result.Message;
             HasSnapshot = true;
         }
@@ -261,7 +330,9 @@ public sealed class MainPageViewModel(IWeatherDashboardService dashboardService,
     {
         var place = $"{snapshot.Location.ForecastZoneName} ({snapshot.Location.Coordinate.DisplayLabel})";
         LocationLabel = snapshot.Field is null ? $"Device location: {place}" : $"{snapshot.Field.Name}: {place}";
-        LastUpdated = $"Updated {snapshot.GeneratedAt.LocalDateTime:g}";
+        dataTime = snapshot.GeneratedAt;
+        SavedDataNotice = snapshot.IsSavedData ? "saved" : string.Empty;
+        UpdateAgeText();
         var units = new UnitFormatter(settingsStore.Current.Units);
         CurrentTemperature = units.Temperature(snapshot.CurrentConditions.TemperatureFahrenheit);
         CurrentSummary = snapshot.CurrentConditions.Summary;
@@ -278,6 +349,57 @@ public sealed class MainPageViewModel(IWeatherDashboardService dashboardService,
         HourlyItems.ReplaceWith(snapshot.HourlyForecast.Take(HourlyItemsShown).Select(point => MapHourlyItem(point, units)));
         DailyItems.ReplaceWith(snapshot.DailyForecast.Select(period => MapDailyItem(period, units)));
         RaiseCollectionFlags();
+    }
+
+    /// <summary>
+    /// Takes a freshly loaded reading off the screen once it is too old to stand as "now", or when the
+    /// clock has gone backwards so its age is unknown. The reload that follows puts current data back.
+    /// </summary>
+    private void HideReadingIfTooOld()
+    {
+        if (!HasSnapshot || IsShowingSavedData || dataTime is not { } loadedAt)
+        {
+            return;
+        }
+
+        var now = timeProvider.GetLocalNow();
+        var age = now - loadedAt;
+        if (age >= TimeSpan.Zero && age <= HideFreshReadingAfter)
+        {
+            return;
+        }
+
+        var when = loadedAt.ToOffset(now.Offset);
+        HasSnapshot = false;
+        dataTime = null;
+        StateTitle = "Reading out of date";
+        StateMessage = $"The last reading was loaded at {when:h:mm tt} and is too old to show as current. Loading current data.";
+        LastUpdated = $"Last loaded {when:g}";
+
+        // Due for a reload at once, whatever the last attempt was.
+        lastLoadWasFresh = false;
+        lastAttempt = DateTimeOffset.MinValue;
+    }
+
+    /// <summary>Rewrites the texts that state how old the data is. They go out of date as the app sits open.</summary>
+    private void UpdateAgeText()
+    {
+        if (dataTime is not { } loadedAt)
+        {
+            return;
+        }
+
+        var now = timeProvider.GetLocalNow();
+        var when = loadedAt.ToOffset(now.Offset);
+        var time = when.Date == now.Date ? $"{when:h:mm tt}" : $"{when:ddd h:mm tt}";
+        var age = now - loadedAt;
+        var ago = age < TimeSpan.FromMinutes(1) ? "just now" : $"{SprayWindowDescriber.FormatDuration(age)} ago";
+
+        LastUpdated = $"Updated {time} ({ago})";
+        if (IsShowingSavedData)
+        {
+            SavedDataNotice = $"Saved data from {time} ({ago}). Fresh data could not be loaded, so this may not match conditions now. The app keeps trying.";
+        }
     }
 
     private void ApplyVerdict(WeatherDashboardSnapshot snapshot)
@@ -349,7 +471,10 @@ public sealed class MainPageViewModel(IWeatherDashboardService dashboardService,
         yield return new QuickFactItem("Wind", units.Wind(currentConditions.WindSpeedMph, currentConditions.WindDirection), $"Gusts {gusts}");
         yield return new QuickFactItem("Humidity", currentConditions.HumidityDisplay, "Relative humidity");
         yield return new QuickFactItem("Rain Risk", currentConditions.PrecipitationProbabilityPercent is null ? "N/A" : $"{currentConditions.PrecipitationProbabilityPercent}%", "Near-term precipitation chance");
-        yield return new QuickFactItem("Observed", currentConditions.Timestamp.LocalDateTime.ToString("g"), currentConditions.Source);
+        yield return new QuickFactItem(
+            currentConditions.IsForecast ? "Forecast hour" : "Observed",
+            currentConditions.Timestamp.LocalDateTime.ToString("g"),
+            currentConditions.Source);
     }
 
     private static DashboardAlertItem MapNwsAlert(NwsAlert alert)

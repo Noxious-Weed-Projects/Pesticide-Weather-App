@@ -244,7 +244,9 @@ public sealed class NwsWeatherServiceTests
             BaseAddress = new Uri("https://api.weather.gov/")
         };
 
-        return new NwsWeatherService(client, JsonOptions, new WeatherGraphicsBuilder());
+        // Just after the observations in these tests were taken, so they count as current.
+        var clock = new FixedTimeProvider(new DateTimeOffset(2026, 3, 19, 15, 10, 0, TimeSpan.Zero));
+        return new NwsWeatherService(client, JsonOptions, new WeatherGraphicsBuilder(), clock, TimeSpan.Zero);
     }
 
     private static ResolvedLocation CreateLocation()
@@ -259,6 +261,11 @@ public sealed class NwsWeatherServiceTests
             "https://api.weather.gov/gridpoints/ICT/1,1/forecast",
             "https://api.weather.gov/gridpoints/ICT/1,1/forecast/hourly",
             "https://api.weather.gov/stations");
+    }
+
+    private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
     }
 
     private sealed class StubHttpMessageHandler(IReadOnlyDictionary<string, string> responses) : HttpMessageHandler

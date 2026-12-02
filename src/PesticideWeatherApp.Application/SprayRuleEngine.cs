@@ -34,19 +34,25 @@ public sealed class SprayRuleEngine(ISpraySettingsStore settings, TimeProvider t
         HourlyForecastPoint hour,
         IReadOnlyList<HourlyForecastPoint> hourlyForecast,
         IReadOnlyList<NwsAlert> nwsAlerts,
-        GeoCoordinate coordinate)
-    {
-        // The NWS hourly forecast carries no gusts, so that factor is reported as missing.
-        var reading = new Reading(
+        GeoCoordinate coordinate) =>
+        Evaluate(ForecastReading(hour), hour.StartTime, hourlyForecast, nwsAlerts, coordinate);
+
+    public SprayVerdict EvaluateForecastNow(
+        HourlyForecastPoint hour,
+        IReadOnlyList<HourlyForecastPoint> hourlyForecast,
+        IReadOnlyList<NwsAlert> nwsAlerts,
+        GeoCoordinate coordinate) =>
+        Evaluate(ForecastReading(hour), timeProvider.GetUtcNow(), hourlyForecast, nwsAlerts, coordinate);
+
+    // The NWS hourly forecast carries no gusts, so that factor is reported as missing.
+    private static Reading ForecastReading(HourlyForecastPoint hour) =>
+        new(
             hour.TemperatureFahrenheit,
             hour.RelativeHumidityPercent,
             hour.WindSpeedMph,
             null,
             hour.ShortForecast,
             IsObservation: false);
-
-        return Evaluate(reading, hour.StartTime, hourlyForecast, nwsAlerts, coordinate);
-    }
 
     /// <summary>Grades one set of conditions as of <paramref name="now"/>, the time they apply to.</summary>
     private SprayVerdict Evaluate(

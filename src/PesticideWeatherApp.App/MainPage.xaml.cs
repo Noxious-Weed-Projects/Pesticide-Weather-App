@@ -7,6 +7,7 @@ public partial class MainPage : ContentPage
     private readonly MainPageViewModel viewModel;
     private readonly SettingsPage settingsPage;
     private readonly LocationsPage locationsPage;
+    private readonly IDispatcherTimer ageTimer;
     private bool isInitialized;
 
     public MainPage(
@@ -24,6 +25,11 @@ public partial class MainPage : ContentPage
         // New thresholds, units or location change everything on the page, so load again.
         settingsStore.Changed += (_, _) => Reload();
         savedFieldStore.ActiveLocationChanged += (_, _) => Reload();
+
+        // Keeps "updated ... ago" honest and reloads when the data is due, for as long as the app is open.
+        ageTimer = Dispatcher.CreateTimer();
+        ageTimer.Interval = TimeSpan.FromSeconds(10);
+        ageTimer.Tick += async (_, _) => await viewModel.TickAsync();
     }
 
     protected override async void OnAppearing()
@@ -35,6 +41,15 @@ public partial class MainPage : ContentPage
         }
 
         isInitialized = true;
+        ageTimer.Start();
+
+        // Coming back to the app (or waking the computer) should not wait for the next timer tick.
+        if (Window is { } window)
+        {
+            window.Activated += async (_, _) => await viewModel.TickAsync();
+            window.Resumed += async (_, _) => await viewModel.TickAsync();
+        }
+
         await viewModel.InitializeAsync();
     }
 

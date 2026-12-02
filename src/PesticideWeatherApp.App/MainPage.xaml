@@ -52,6 +52,18 @@
                        TextColor="#6E6A5C" />
             </Grid>
 
+            <Border IsVisible="{Binding IsShowingSavedData}"
+                    Stroke="#8F5600"
+                    StrokeThickness="1.5"
+                    BackgroundColor="#FBF0D6"
+                    Padding="18"
+                    StrokeShape="RoundRectangle 20">
+                <VerticalStackLayout Spacing="4">
+                    <Label Text="Not current" FontFamily="OpenSansSemibold" FontSize="16" TextColor="#8F5600" />
+                    <Label Text="{Binding SavedDataNotice}" FontSize="14" TextColor="#473F31" />
+                </VerticalStackLayout>
+            </Border>
+
             <Border Stroke="#D5CEBC" StrokeThickness="1" BackgroundColor="#FFF9EC" Padding="18" StrokeShape="RoundRectangle 20">
                 <VerticalStackLayout Spacing="8">
                     <Label Text="{Binding StateMessage}" FontSize="14" TextColor="#473F31" />

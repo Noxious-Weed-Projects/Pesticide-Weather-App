@@ -15,13 +15,17 @@ public static class ServiceRegistration
         });
         services.AddSingleton(new HttpClient
         {
-            BaseAddress = new Uri("https://api.weather.gov/")
+            BaseAddress = new Uri("https://api.weather.gov/"),
+
+            // Long enough for a slow rural connection, short enough that saved data appears while it still helps.
+            Timeout = TimeSpan.FromSeconds(20)
         });
 
         services.AddSingleton<ILocationService, MauiLocationService>();
         services.AddSingleton<IWeatherGraphicsBuilder, WeatherGraphicsBuilder>();
         services.AddSingleton<ISpraySettingsStore>(_ => new SpraySettingsStore(new PreferencesSettingsStorage("spray-settings")));
         services.AddSingleton<ISavedFieldStore>(_ => new SavedFieldStore(new FileSettingsStorage("saved-fields.json")));
+        services.AddSingleton<IWeatherReportCache>(_ => new WeatherReportCache(new FileSettingsStorage("last-weather.json")));
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<ISprayRuleEngine, SprayRuleEngine>();
         services.AddSingleton<ISprayOutlookBuilder, SprayOutlookBuilder>();

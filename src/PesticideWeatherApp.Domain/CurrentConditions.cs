@@ -1,5 +1,9 @@
 namespace PesticideWeatherApp.Domain;
 
+/// <param name="IsForecast">
+/// True when no usable station observation was available and these values are the forecast for the
+/// hour under way. Forecast values are not a measurement and must not be graded as one.
+/// </param>
 public sealed record CurrentConditions(
     double TemperatureFahrenheit,
     double? RelativeHumidityPercent,
@@ -10,7 +14,8 @@ public sealed record CurrentConditions(
     string Source,
     DateTimeOffset Timestamp,
     int? PrecipitationProbabilityPercent,
-    bool IsDaytime)
+    bool IsDaytime,
+    bool IsForecast = false)
 {
     public string TemperatureDisplay => $"{Math.Round(TemperatureFahrenheit):0} F";
     public string HumidityDisplay => RelativeHumidityPercent is null ? "N/A" : $"{Math.Round(RelativeHumidityPercent.Value):0}%";

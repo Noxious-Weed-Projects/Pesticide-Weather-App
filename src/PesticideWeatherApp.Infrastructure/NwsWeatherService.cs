@@ -8,8 +8,28 @@ using PesticideWeatherApp.Domain;
 
 namespace PesticideWeatherApp.Infrastructure;
 
-public sealed class NwsWeatherService(HttpClient httpClient, JsonSerializerOptions jsonOptions, IWeatherGraphicsBuilder graphicsBuilder) : INwsWeatherService
+public sealed class NwsWeatherService(
+    HttpClient httpClient,
+    JsonSerializerOptions jsonOptions,
+    IWeatherGraphicsBuilder graphicsBuilder,
+    TimeProvider? timeProvider = null,
+    TimeSpan? retryDelay = null) : INwsWeatherService
 {
+    /// <summary>A station observation older than this no longer describes current conditions.</summary>
+    public static readonly TimeSpan MaximumObservationAge = WeatherDashboardService.MaximumObservationAge;
+
+    /// <summary>
+    /// How long the station requests may take before the forecast stands in. Shorter than the
+    /// overall request timeout so a hanging station service does not hold up the forecast and alerts.
+    /// </summary>
+    public static readonly TimeSpan ObservationTimeout = TimeSpan.FromSeconds(10);
+
+    /// <summary>Extra attempts after a server error or a failed connection. NWS often recovers on the next try.</summary>
+    public const int MaximumRetries = 2;
+
+    private readonly TimeProvider clock = timeProvider ?? TimeProvider.System;
+    private readonly TimeSpan retryPause = retryDelay ?? TimeSpan.FromMilliseconds(600);
+
     private const string LiveObservationSource = "NWS live station observation";
     private const string HourlyForecastFallbackSource = "NWS hourly forecast fallback";
 
@@ -24,7 +44,7 @@ public sealed class NwsWeatherService(HttpClient httpClient, JsonSerializerOptio
         NwsPointResponse payload;
         try
         {
-            using var response = await CreateRequestAsync(point, cancellationToken);
+            using var response = await SendAsync(point, cancellationToken);
             payload = await DeserializeAsync<NwsPointResponse>(response, cancellationToken);
         }
         catch (HttpRequestException exception) when (exception.StatusCode == HttpStatusCode.NotFound)
@@ -59,32 +79,18 @@ public sealed class NwsWeatherService(HttpClient httpClient, JsonSerializerOptio
 
     public async Task<CurrentConditions> GetCurrentConditionsAsync(ResolvedLocation location, CancellationToken cancellationToken)
     {
-        var stationCollection = await GetStationsAsync(location.ObservationStationsUrl, cancellationToken);
-        var firstStation = stationCollection.Features?.FirstOrDefault()?.Properties?.StationIdentifier;
-
-        if (!string.IsNullOrWhiteSpace(firstStation))
+        var observed = await TryGetObservationAsync(location, cancellationToken);
+        if (observed is not null)
         {
-            using var response = await CreateRequestAsync($"stations/{firstStation}/observations/latest", cancellationToken);
-            var payload = await DeserializeAsync<NwsObservationResponse>(response, cancellationToken);
-            var properties = payload.Properties;
-            if (properties?.Temperature?.Value is not null)
-            {
-                return new CurrentConditions(
-                    CelsiusToFahrenheit(properties.Temperature.Value.Value),
-                    properties.RelativeHumidity?.Value,
-                    ToMilesPerHour(properties.WindSpeed),
-                    ToMilesPerHour(properties.WindGust),
-                    DegreesToCardinal(properties.WindDirection?.Value),
-                    properties.TextDescription ?? "Current observation",
-                    FormatObservationSource(firstStation, location.ForecastZoneName),
-                    properties.Timestamp ?? DateTimeOffset.Now,
-                    null,
-                    true);
-            }
+            return observed;
         }
 
+        // No usable observation: the forecast for the hour under way stands in for it.
+        var now = clock.GetUtcNow();
         var hourly = await GetHourlyForecastAsync(location, cancellationToken);
-        var firstHour = hourly.FirstOrDefault() ?? throw new InvalidOperationException("Hourly forecast data was unavailable.");
+        var firstHour = hourly.FirstOrDefault(hour => hour.StartTime <= now && hour.EndTime > now)
+            ?? hourly.FirstOrDefault()
+            ?? throw new InvalidOperationException("Hourly forecast data was unavailable.");
 
         return new CurrentConditions(
             firstHour.TemperatureFahrenheit,
@@ -96,12 +102,68 @@ public sealed class NwsWeatherService(HttpClient httpClient, JsonSerializerOptio
             FormatHourlyFallbackSource(location.ForecastZoneName),
             firstHour.StartTime,
             firstHour.PrecipitationProbabilityPercent,
-            true);
+            true,
+            IsForecast: true);
+    }
+
+    /// <summary>
+    /// The nearest station's latest observation, or null when it is missing, incomplete, too old to
+    /// describe current conditions, or the station service is failing.
+    /// </summary>
+    private async Task<CurrentConditions?> TryGetObservationAsync(ResolvedLocation location, CancellationToken cancellationToken)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        limit.CancelAfter(ObservationTimeout);
+
+        try
+        {
+            var stationCollection = await GetStationsAsync(location.ObservationStationsUrl, limit.Token);
+            var firstStation = stationCollection.Features?.FirstOrDefault()?.Properties?.StationIdentifier;
+            if (string.IsNullOrWhiteSpace(firstStation))
+            {
+                return null;
+            }
+
+            using var response = await SendAsync($"stations/{firstStation}/observations/latest", limit.Token);
+            var payload = await DeserializeAsync<NwsObservationResponse>(response, limit.Token);
+            var properties = payload.Properties;
+
+            // Wind is the first thing a spray decision needs; a report without it cannot be graded.
+            if (properties?.Temperature?.Value is not { } temperature ||
+                properties.WindSpeed?.Value is null ||
+                properties.Timestamp is not { } timestamp ||
+                clock.GetUtcNow() - timestamp > MaximumObservationAge)
+            {
+                return null;
+            }
+
+            return new CurrentConditions(
+                CelsiusToFahrenheit(temperature),
+                properties.RelativeHumidity?.Value,
+                ToMilesPerHour(properties.WindSpeed),
+                properties.WindGust?.Value is null ? null : ToMilesPerHour(properties.WindGust),
+                DegreesToCardinal(properties.WindDirection?.Value),
+                properties.TextDescription ?? "Current observation",
+                FormatObservationSource(firstStation, location.ForecastZoneName),
+                timestamp,
+                null,
+                true);
+        }
+        catch (Exception exception) when (exception is HttpRequestException or JsonException or InvalidOperationException)
+        {
+            // The forecast endpoints may still be working when the station service is not.
+            return null;
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            // The station service did not answer in time; the caller did not cancel.
+            return null;
+        }
     }
 
     public async Task<IReadOnlyList<HourlyForecastPoint>> GetHourlyForecastAsync(ResolvedLocation location, CancellationToken cancellationToken)
     {
-        using var response = await CreateRequestFromAbsoluteUrlAsync(location.HourlyForecastUrl, cancellationToken);
+        using var response = await SendAsync(location.HourlyForecastUrl, cancellationToken);
         var payload = await DeserializeAsync<NwsForecastResponse>(response, cancellationToken);
 
         return payload.Properties?.Periods?
@@ -126,7 +188,7 @@ public sealed class NwsWeatherService(HttpClient httpClient, JsonSerializerOptio
 
     public async Task<IReadOnlyList<ForecastPeriod>> GetDailyForecastAsync(ResolvedLocation location, CancellationToken cancellationToken)
     {
-        using var response = await CreateRequestFromAbsoluteUrlAsync(location.ForecastUrl, cancellationToken);
+        using var response = await SendAsync(location.ForecastUrl, cancellationToken);
         var payload = await DeserializeAsync<NwsForecastResponse>(response, cancellationToken);
 
         return payload.Properties?.Periods?
@@ -152,7 +214,7 @@ public sealed class NwsWeatherService(HttpClient httpClient, JsonSerializerOptio
 
     public async Task<IReadOnlyList<NwsAlert>> GetActiveAlertsAsync(ResolvedLocation location, CancellationToken cancellationToken)
     {
-        using var response = await CreateRequestAsync($"alerts/active?zone={location.ForecastZoneId}", cancellationToken);
+        using var response = await SendAsync($"alerts/active?zone={location.ForecastZoneId}", cancellationToken);
         var payload = await DeserializeAsync<NwsAlertsResponse>(response, cancellationToken);
 
         return payload.Features?
@@ -174,30 +236,42 @@ public sealed class NwsWeatherService(HttpClient httpClient, JsonSerializerOptio
 
     private async Task<NwsStationCollectionResponse> GetStationsAsync(string url, CancellationToken cancellationToken)
     {
-        using var response = await CreateRequestFromAbsoluteUrlAsync(url, cancellationToken);
+        using var response = await SendAsync(url, cancellationToken);
         return await DeserializeAsync<NwsStationCollectionResponse>(response, cancellationToken);
     }
 
-    private async Task<HttpResponseMessage> CreateRequestAsync(string relativeUrl, CancellationToken cancellationToken)
+    /// <summary>Sends a GET for a relative or absolute NWS URL, trying again after a server error or failed connection.</summary>
+    private async Task<HttpResponseMessage> SendAsync(string url, CancellationToken cancellationToken)
     {
-        var request = new HttpRequestMessage(HttpMethod.Get, relativeUrl);
-        request.Headers.UserAgent.Add(new ProductInfoHeaderValue("PesticideWeatherApp", "1.0"));
-        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/geo+json"));
+        for (var attempt = 0; ; attempt++)
+        {
+            var isLastAttempt = attempt >= MaximumRetries;
+            try
+            {
+                using var request = new HttpRequestMessage(HttpMethod.Get, url);
+                request.Headers.UserAgent.Add(new ProductInfoHeaderValue("PesticideWeatherApp", "1.0"));
+                request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/geo+json"));
 
-        var response = await httpClient.SendAsync(request, cancellationToken);
-        response.EnsureSuccessStatusCode();
-        return response;
-    }
+                var response = await httpClient.SendAsync(request, cancellationToken);
+                if (response.IsSuccessStatusCode)
+                {
+                    return response;
+                }
 
-    private async Task<HttpResponseMessage> CreateRequestFromAbsoluteUrlAsync(string absoluteUrl, CancellationToken cancellationToken)
-    {
-        var request = new HttpRequestMessage(HttpMethod.Get, absoluteUrl);
-        request.Headers.UserAgent.Add(new ProductInfoHeaderValue("PesticideWeatherApp", "1.0"));
-        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/geo+json"));
+                var status = response.StatusCode;
+                response.Dispose();
+                if ((int)status < 500 || isLastAttempt)
+                {
+                    throw new HttpRequestException($"NWS answered {(int)status} for {url}.", null, status);
+                }
+            }
+            catch (HttpRequestException exception) when (exception.StatusCode is null && !isLastAttempt)
+            {
+                // The connection failed before NWS answered; try again.
+            }
 
-        var response = await httpClient.SendAsync(request, cancellationToken);
-        response.EnsureSuccessStatusCode();
-        return response;
+            await Task.Delay(retryPause * (attempt + 1), cancellationToken);
+        }
     }
 
     private async Task<T> DeserializeAsync<T>(HttpResponseMessage response, CancellationToken cancellationToken)

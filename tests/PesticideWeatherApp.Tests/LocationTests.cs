@@ -236,7 +236,9 @@ public sealed class LocationTests
             nws,
             engine,
             new SprayOutlookBuilder(engine, new SprayRuleOptions()),
-            new PesticideWeatherApp.Infrastructure.WeatherGraphicsBuilder());
+            new PesticideWeatherApp.Infrastructure.WeatherGraphicsBuilder(),
+            new WeatherReportCache(new MemoryStorage()),
+            new FixedTimeProvider(now));
     }
 
     private sealed class FakeLocationService(GeoCoordinate? coordinate) : ILocationService
