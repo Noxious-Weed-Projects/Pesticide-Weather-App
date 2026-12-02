@@ -5,7 +5,7 @@ Produce a signed Windows MSIX package for `win-x64` that can be installed direct
 
 ## Machine Prerequisites
 - Windows with the Windows 10 SDK available for `10.0.19041.0` or newer.
-- .NET 11 SDK plus the `maui-windows` workload.
+- .NET 11 SDK (release version 11.0.100 or later; `global.json` refuses preview SDKs) plus the `maui-windows` workload.
 - PowerShell access to create and export a local code-signing certificate.
 - Network access for package restore if the local NuGet cache is cold.
 
@@ -116,8 +116,8 @@ Uninstall
 - Use the release notes file as the release description.
 
 ## Current Release Warnings
-- Expect a .NET 11 preview SDK notice while building and publishing.
-- Expect `NU1603` warnings from preview MAUI dependency resolution unless package versions are pinned differently.
+- The build uses release packages only: .NET 11.0.0 and .NET MAUI 11.0.10, pinned by `MauiVersion` in the app project. Raise `MauiVersion` to take a newer MAUI service release.
+- Expect a `PRI263` warning about `Microsoft.Maui.Controls.resources.dll`; it comes from MAUI and does not affect the package.
 - Expect a warning about missing `mspdbcmf.exe`; symbol package generation is not required for this sideload release.
 
 ## Known Environment Notes

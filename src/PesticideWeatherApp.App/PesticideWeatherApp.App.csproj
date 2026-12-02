@@ -4,6 +4,7 @@
     <OutputType>Exe</OutputType>
     <RootNamespace>PesticideWeatherApp.App</RootNamespace>
     <UseMaui>true</UseMaui>
+    <MauiVersion>11.0.10</MauiVersion>
     <SingleProject>true</SingleProject>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
@@ -47,7 +48,7 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
-    <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="11.0.0-preview.2.*" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="11.0.0" />
   </ItemGroup>
 
   <ItemGroup>

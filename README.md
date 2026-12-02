@@ -10,7 +10,7 @@ It is a decision aid only. The product label and state regulations always take p
 
 ## Building
 
-Requires the .NET 11 SDK with the `maui-windows` workload, on Windows.
+Requires the release .NET 11 SDK (11.0.100 or later) with the `maui-windows` workload, on Windows.
 
 ```powershell
 dotnet test tests/PesticideWeatherApp.Tests/PesticideWeatherApp.Tests.csproj
