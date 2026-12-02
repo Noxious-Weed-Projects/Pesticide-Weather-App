@@ -21,13 +21,16 @@ public static class ServiceRegistration
         services.AddSingleton<ILocationService, MauiLocationService>();
         services.AddSingleton<IGeofenceService, GeofenceService>();
         services.AddSingleton<IWeatherGraphicsBuilder, WeatherGraphicsBuilder>();
-        services.AddSingleton(new SprayRuleOptions());
+        services.AddSingleton<ISettingsStorage, PreferencesSettingsStorage>();
+        services.AddSingleton<ISpraySettingsStore, SpraySettingsStore>();
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<ISprayRuleEngine, SprayRuleEngine>();
         services.AddSingleton<ISprayOutlookBuilder, SprayOutlookBuilder>();
         services.AddSingleton<INwsWeatherService, NwsWeatherService>();
         services.AddSingleton<IWeatherDashboardService, WeatherDashboardService>();
         services.AddSingleton<MainPageViewModel>();
+        services.AddSingleton<SettingsViewModel>();
+        services.AddSingleton<SettingsPage>();
         services.AddSingleton<MainPage>();
 
         return services;

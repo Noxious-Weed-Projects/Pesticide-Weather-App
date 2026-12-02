@@ -5,12 +5,13 @@ using PesticideWeatherApp.Domain;
 
 namespace PesticideWeatherApp.App;
 
-public sealed class MainPageViewModel(IWeatherDashboardService dashboardService, SprayRuleOptions sprayRuleOptions) : ObservableObject
+public sealed class MainPageViewModel(IWeatherDashboardService dashboardService, ISpraySettingsStore settingsStore) : ObservableObject
 {
     private const int HourlyItemsShown = 12;
 
     private Command? refreshCommand;
     private bool isBusy;
+    private bool reloadRequested;
     private bool hasSnapshot;
     private string stateTitle = "Pesticide Weather App";
     private string stateMessage = "Load weather to validate location, retrieve NWS data, and check spray conditions for Rush County, Kansas.";
@@ -199,9 +200,21 @@ public sealed class MainPageViewModel(IWeatherDashboardService dashboardService,
     {
         if (IsBusy)
         {
+            // A load is already running with what may now be stale settings; run once more after it.
+            reloadRequested = true;
             return;
         }
 
+        do
+        {
+            reloadRequested = false;
+            await LoadOnceAsync();
+        }
+        while (reloadRequested);
+    }
+
+    private async Task LoadOnceAsync()
+    {
         try
         {
             IsBusy = true;
@@ -247,7 +260,8 @@ public sealed class MainPageViewModel(IWeatherDashboardService dashboardService,
     {
         LocationLabel = $"{snapshot.Location.ForecastZoneName} ({snapshot.Location.ForecastZoneId})";
         LastUpdated = $"Updated {snapshot.GeneratedAt.LocalDateTime:g}";
-        CurrentTemperature = snapshot.CurrentConditions.TemperatureDisplay;
+        var units = new UnitFormatter(settingsStore.Current.Units);
+        CurrentTemperature = units.Temperature(snapshot.CurrentConditions.TemperatureFahrenheit);
         CurrentSummary = snapshot.CurrentConditions.Summary;
         CurrentSource = snapshot.CurrentConditions.Source;
         CurrentGraphicSymbol = snapshot.CurrentGraphic.Symbol;
@@ -258,9 +272,9 @@ public sealed class MainPageViewModel(IWeatherDashboardService dashboardService,
 
         ApplyVerdict(snapshot);
         AlertItems.ReplaceWith(snapshot.NwsAlerts.Select(MapNwsAlert));
-        QuickFacts.ReplaceWith(CreateQuickFacts(snapshot.CurrentConditions));
-        HourlyItems.ReplaceWith(snapshot.HourlyForecast.Take(HourlyItemsShown).Select(MapHourlyItem));
-        DailyItems.ReplaceWith(snapshot.DailyForecast.Select(MapDailyItem));
+        QuickFacts.ReplaceWith(CreateQuickFacts(snapshot.CurrentConditions, units));
+        HourlyItems.ReplaceWith(snapshot.HourlyForecast.Take(HourlyItemsShown).Select(point => MapHourlyItem(point, units)));
+        DailyItems.ReplaceWith(snapshot.DailyForecast.Select(period => MapDailyItem(period, units)));
         RaiseCollectionFlags();
     }
 
@@ -277,7 +291,7 @@ public sealed class MainPageViewModel(IWeatherDashboardService dashboardService,
         VerdictAccent = ToAccentHex(verdict.Status);
         VerdictBackground = ToBackgroundHex(verdict.Status);
 
-        var window = SprayWindowDescriber.Describe(snapshot.SprayOutlook, verdict.EvaluatedAt, sprayRuleOptions.OutlookHours);
+        var window = SprayWindowDescriber.Describe(snapshot.SprayOutlook, verdict.EvaluatedAt, settingsStore.Current.Thresholds.OutlookHours);
         WindowHeadline = window.Headline;
         WindowDetail = window.Detail;
 
@@ -326,10 +340,11 @@ public sealed class MainPageViewModel(IWeatherDashboardService dashboardService,
         OnPropertyChanged(nameof(HasDaily));
     }
 
-    private static IEnumerable<QuickFactItem> CreateQuickFacts(CurrentConditions currentConditions)
+    private static IEnumerable<QuickFactItem> CreateQuickFacts(CurrentConditions currentConditions, UnitFormatter units)
     {
-        yield return new QuickFactItem("Temperature", currentConditions.TemperatureDisplay, currentConditions.Summary);
-        yield return new QuickFactItem("Wind", currentConditions.WindDisplay, $"Gusts {currentConditions.GustDisplay}");
+        var gusts = currentConditions.WindGustMph is { } gust ? units.Speed(gust) : "N/A";
+        yield return new QuickFactItem("Temperature", units.Temperature(currentConditions.TemperatureFahrenheit), currentConditions.Summary);
+        yield return new QuickFactItem("Wind", units.Wind(currentConditions.WindSpeedMph, currentConditions.WindDirection), $"Gusts {gusts}");
         yield return new QuickFactItem("Humidity", currentConditions.HumidityDisplay, "Relative humidity");
         yield return new QuickFactItem("Rain Risk", currentConditions.PrecipitationProbabilityPercent is null ? "N/A" : $"{currentConditions.PrecipitationProbabilityPercent}%", "Near-term precipitation chance");
         yield return new QuickFactItem("Observed", currentConditions.Timestamp.LocalDateTime.ToString("g"), currentConditions.Source);
@@ -345,11 +360,11 @@ public sealed class MainPageViewModel(IWeatherDashboardService dashboardService,
             ToAccentHex(alert.Severity));
     }
 
-    private static ForecastDisplayItem MapHourlyItem(HourlyForecastPoint point)
+    private static ForecastDisplayItem MapHourlyItem(HourlyForecastPoint point, UnitFormatter units)
     {
         return new ForecastDisplayItem(
             point.HourDisplay,
-            $"{point.TemperatureDisplay} | {point.WindDisplay}",
+            $"{units.Temperature(point.TemperatureFahrenheit)} | {units.Wind(point.WindSpeedMph, point.WindDirection)}",
             point.PrecipitationProbabilityPercent is null ? "Rain N/A" : $"Rain {point.PrecipitationProbabilityPercent}%",
             point.ShortForecast,
             point.Graphic.Symbol,
@@ -358,11 +373,12 @@ public sealed class MainPageViewModel(IWeatherDashboardService dashboardService,
             point.Graphic.FillPercent);
     }
 
-    private static ForecastDisplayItem MapDailyItem(ForecastPeriod period)
+    private static ForecastDisplayItem MapDailyItem(ForecastPeriod period, UnitFormatter units)
     {
+        // The wind text and detailed forecast are NWS wording and stay in its units.
         return new ForecastDisplayItem(
             period.Name,
-            $"{period.TemperatureDisplay} | {period.WindText}",
+            $"{units.Temperature(period.TemperatureFahrenheit)} | {period.WindText}",
             period.PrecipitationProbabilityPercent is null ? "Rain N/A" : $"Rain {period.PrecipitationProbabilityPercent}%",
             period.DetailedForecast,
             period.Graphic.Symbol,

@@ -12,6 +12,6 @@ public partial class App : global::Microsoft.Maui.Controls.Application
 
     protected override Window CreateWindow(IActivationState? activationState)
     {
-        return new Window(mainPage);
+        return new Window(new NavigationPage(mainPage));
     }
 }

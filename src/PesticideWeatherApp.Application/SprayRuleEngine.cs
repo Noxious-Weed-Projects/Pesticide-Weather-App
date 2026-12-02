@@ -2,8 +2,14 @@ using PesticideWeatherApp.Domain;
 
 namespace PesticideWeatherApp.Application;
 
-public sealed class SprayRuleEngine(SprayRuleOptions options, TimeProvider timeProvider) : ISprayRuleEngine
+public sealed class SprayRuleEngine(ISpraySettingsStore settings, TimeProvider timeProvider) : ISprayRuleEngine
 {
+    /// <summary>An engine with fixed thresholds, shown in Fahrenheit and miles per hour.</summary>
+    public SprayRuleEngine(SprayRuleOptions options, TimeProvider timeProvider)
+        : this(new FixedSpraySettings(options), timeProvider)
+    {
+    }
+
     private static readonly string[] PrecipitationWords = ["rain", "shower", "storm", "drizzle", "snow", "sleet"];
     private static readonly string[] ClearSkyWords = ["clear", "fair", "sunny", "few clouds"];
 
@@ -50,16 +56,20 @@ public sealed class SprayRuleEngine(SprayRuleOptions options, TimeProvider timeP
         IReadOnlyList<NwsAlert> nwsAlerts,
         GeoCoordinate coordinate)
     {
+        // Read once so a save part-way through cannot mix old and new thresholds.
+        var current = settings.Current;
+        var rules = new Rules(current.Thresholds, new UnitFormatter(current.Units));
+
         var factors = new List<SprayFactorResult>();
         var missing = new List<string>();
 
-        factors.Add(EvaluateWind(currentConditions));
-        AddOrMissing(EvaluateGusts(currentConditions), "Wind gusts");
-        factors.Add(EvaluateTemperature(currentConditions));
-        AddOrMissing(EvaluateHumidity(currentConditions), "Relative humidity");
-        AddOrMissing(EvaluateDeltaT(currentConditions), "Delta T");
-        AddOrMissing(EvaluateInversion(currentConditions, coordinate, now), "Inversion risk");
-        factors.Add(EvaluateRain(currentConditions, hourlyForecast, now));
+        factors.Add(EvaluateWind(currentConditions, rules));
+        AddOrMissing(EvaluateGusts(currentConditions, rules), "Wind gusts");
+        factors.Add(EvaluateTemperature(currentConditions, rules));
+        AddOrMissing(EvaluateHumidity(currentConditions, rules), "Relative humidity");
+        AddOrMissing(EvaluateDeltaT(currentConditions, rules), "Delta T");
+        AddOrMissing(EvaluateInversion(currentConditions, rules, coordinate, now), "Inversion risk");
+        factors.Add(EvaluateRain(currentConditions, rules, hourlyForecast, now));
         factors.Add(EvaluateOfficialAlerts(nwsAlerts, now));
 
         var ordered = factors
@@ -83,25 +93,27 @@ public sealed class SprayRuleEngine(SprayRuleOptions options, TimeProvider timeP
         }
     }
 
-    private SprayFactorResult EvaluateWind(Reading current)
+    private SprayFactorResult EvaluateWind(Reading current, Rules rules)
     {
+        var (options, units) = rules;
         var wind = current.WindSpeedMph;
         var (status, reason) = wind switch
         {
             _ when wind < options.WindMinimumMph =>
-                (SprayStatus.NoGo, $"Wind is {wind:0} mph, below the {options.WindMinimumMph:0} mph minimum. Near-calm air lets spray hang and drift."),
+                (SprayStatus.NoGo, $"Wind is {units.Speed(wind)}, below the {units.Speed(options.WindMinimumMph)} minimum. Near-calm air lets spray hang and drift."),
             _ when wind > options.WindMaximumMph =>
-                (SprayStatus.NoGo, $"Wind is {wind:0} mph, above the {options.WindMaximumMph:0} mph limit."),
+                (SprayStatus.NoGo, $"Wind is {units.Speed(wind)}, above the {units.Speed(options.WindMaximumMph)} limit."),
             _ when wind > options.WindCautionMph =>
-                (SprayStatus.Caution, $"Wind is {wind:0} mph, above the ideal {options.WindMinimumMph:0}-{options.WindCautionMph:0} mph range."),
-            _ => (SprayStatus.Go, $"Wind is {wind:0} mph, inside the {options.WindMinimumMph:0}-{options.WindCautionMph:0} mph range.")
+                (SprayStatus.Caution, $"Wind is {units.Speed(wind)}, above the ideal {units.SpeedRange(options.WindMinimumMph, options.WindCautionMph)} range."),
+            _ => (SprayStatus.Go, $"Wind is {units.Speed(wind)}, inside the {units.SpeedRange(options.WindMinimumMph, options.WindCautionMph)} range.")
         };
 
         return new SprayFactorResult("wind", "Wind", status, reason, wind, "mph");
     }
 
-    private SprayFactorResult? EvaluateGusts(Reading current)
+    private SprayFactorResult? EvaluateGusts(Reading current, Rules rules)
     {
+        var (options, units) = rules;
         if (current.WindGustMph is not { } gust)
         {
             return null;
@@ -110,34 +122,36 @@ public sealed class SprayRuleEngine(SprayRuleOptions options, TimeProvider timeP
         var (status, reason) = gust switch
         {
             _ when gust > options.GustMaximumMph =>
-                (SprayStatus.NoGo, $"Gusts reach {gust:0} mph, above the {options.GustMaximumMph:0} mph limit."),
+                (SprayStatus.NoGo, $"Gusts reach {units.Speed(gust)}, above the {units.Speed(options.GustMaximumMph)} limit."),
             _ when gust >= options.GustCautionMph =>
-                (SprayStatus.Caution, $"Gusts reach {gust:0} mph, at or above {options.GustCautionMph:0} mph."),
-            _ => (SprayStatus.Go, $"Gusts reach {gust:0} mph, below {options.GustCautionMph:0} mph.")
+                (SprayStatus.Caution, $"Gusts reach {units.Speed(gust)}, at or above {units.Speed(options.GustCautionMph)}."),
+            _ => (SprayStatus.Go, $"Gusts reach {units.Speed(gust)}, below {units.Speed(options.GustCautionMph)}.")
         };
 
         return new SprayFactorResult("gusts", "Wind gusts", status, reason, gust, "mph");
     }
 
-    private SprayFactorResult EvaluateTemperature(Reading current)
+    private SprayFactorResult EvaluateTemperature(Reading current, Rules rules)
     {
+        var (options, units) = rules;
         var temperature = current.TemperatureFahrenheit;
         var (status, reason) = temperature switch
         {
             _ when temperature < options.TemperatureMinimumFahrenheit =>
-                (SprayStatus.NoGo, $"Temperature is {temperature:0} F, below the {options.TemperatureMinimumFahrenheit:0} F minimum."),
+                (SprayStatus.NoGo, $"Temperature is {units.Temperature(temperature)}, below the {units.Temperature(options.TemperatureMinimumFahrenheit)} minimum."),
             _ when temperature > options.TemperatureMaximumFahrenheit =>
-                (SprayStatus.NoGo, $"Temperature is {temperature:0} F, above the {options.TemperatureMaximumFahrenheit:0} F limit."),
+                (SprayStatus.NoGo, $"Temperature is {units.Temperature(temperature)}, above the {units.Temperature(options.TemperatureMaximumFahrenheit)} limit."),
             _ when temperature > options.TemperatureCautionFahrenheit =>
-                (SprayStatus.Caution, $"Temperature is {temperature:0} F, above {options.TemperatureCautionFahrenheit:0} F. Volatility and evaporation increase."),
-            _ => (SprayStatus.Go, $"Temperature is {temperature:0} F, inside the {options.TemperatureMinimumFahrenheit:0}-{options.TemperatureCautionFahrenheit:0} F range.")
+                (SprayStatus.Caution, $"Temperature is {units.Temperature(temperature)}, above {units.Temperature(options.TemperatureCautionFahrenheit)}. Volatility and evaporation increase."),
+            _ => (SprayStatus.Go, $"Temperature is {units.Temperature(temperature)}, inside the {units.TemperatureRange(options.TemperatureMinimumFahrenheit, options.TemperatureCautionFahrenheit)} range.")
         };
 
         return new SprayFactorResult("temperature", "Temperature", status, reason, temperature, "F");
     }
 
-    private SprayFactorResult? EvaluateHumidity(Reading current)
+    private SprayFactorResult? EvaluateHumidity(Reading current, Rules rules)
     {
+        var (options, units) = rules;
         if (current.RelativeHumidityPercent is not { } humidity)
         {
             return null;
@@ -155,8 +169,9 @@ public sealed class SprayRuleEngine(SprayRuleOptions options, TimeProvider timeP
         return new SprayFactorResult("humidity", "Relative humidity", status, reason, humidity, "%");
     }
 
-    private SprayFactorResult? EvaluateDeltaT(Reading current)
+    private SprayFactorResult? EvaluateDeltaT(Reading current, Rules rules)
     {
+        var (options, units) = rules;
         if (current.RelativeHumidityPercent is not { } humidity)
         {
             return null;
@@ -166,19 +181,20 @@ public sealed class SprayRuleEngine(SprayRuleOptions options, TimeProvider timeP
         var (status, reason) = deltaT switch
         {
             _ when deltaT > options.DeltaTMaximumFahrenheit =>
-                (SprayStatus.NoGo, $"Delta T is {deltaT:0.0} F, above the {options.DeltaTMaximumFahrenheit:0.0} F limit. Droplets evaporate too fast."),
+                (SprayStatus.NoGo, $"Delta T is {units.TemperatureDifference(deltaT)}, above the {units.TemperatureDifference(options.DeltaTMaximumFahrenheit)} limit. Droplets evaporate too fast."),
             _ when deltaT > options.DeltaTCautionFahrenheit =>
-                (SprayStatus.Caution, $"Delta T is {deltaT:0.0} F, above the ideal {options.DeltaTMinimumFahrenheit:0.0}-{options.DeltaTCautionFahrenheit:0.0} F range."),
+                (SprayStatus.Caution, $"Delta T is {units.TemperatureDifference(deltaT)}, above the ideal {units.TemperatureDifferenceRange(options.DeltaTMinimumFahrenheit, options.DeltaTCautionFahrenheit)} range."),
             _ when deltaT < options.DeltaTMinimumFahrenheit =>
-                (SprayStatus.Caution, $"Delta T is {deltaT:0.0} F, below {options.DeltaTMinimumFahrenheit:0.0} F. Droplets stay airborne longer in humid air."),
-            _ => (SprayStatus.Go, $"Delta T is {deltaT:0.0} F, inside the {options.DeltaTMinimumFahrenheit:0.0}-{options.DeltaTCautionFahrenheit:0.0} F range.")
+                (SprayStatus.Caution, $"Delta T is {units.TemperatureDifference(deltaT)}, below {units.TemperatureDifference(options.DeltaTMinimumFahrenheit)}. Droplets stay airborne longer in humid air."),
+            _ => (SprayStatus.Go, $"Delta T is {units.TemperatureDifference(deltaT)}, inside the {units.TemperatureDifferenceRange(options.DeltaTMinimumFahrenheit, options.DeltaTCautionFahrenheit)} range.")
         };
 
         return new SprayFactorResult("delta-t", "Delta T", status, reason, deltaT, "F");
     }
 
-    private SprayFactorResult? EvaluateInversion(Reading current, GeoCoordinate coordinate, DateTimeOffset now)
+    private SprayFactorResult? EvaluateInversion(Reading current, Rules rules, GeoCoordinate coordinate, DateTimeOffset now)
     {
+        var (options, units) = rules;
         if (SolarCalculator.GetSunTimes(now, coordinate) is not { } sun)
         {
             return null;
@@ -192,19 +208,20 @@ public sealed class SprayRuleEngine(SprayRuleOptions options, TimeProvider timeP
         var (status, reason) = (inInversionPeriod, clearSky) switch
         {
             (true, true) when wind < options.InversionWindMph =>
-                (SprayStatus.NoGo, $"Inversion likely: clear sky, wind {wind:0} mph, and it is between late evening and early morning."),
+                (SprayStatus.NoGo, $"Inversion likely: clear sky, wind {units.Speed(wind)}, and it is between late evening and early morning."),
             (true, false) when wind < options.InversionWindMph =>
-                (SprayStatus.Caution, $"Inversion possible: wind is {wind:0} mph between late evening and early morning."),
+                (SprayStatus.Caution, $"Inversion possible: wind is {units.Speed(wind)} between late evening and early morning."),
             (true, true) when wind < options.InversionMarginalWindMph =>
-                (SprayStatus.Caution, $"Inversion possible: clear sky and light wind ({wind:0} mph) between late evening and early morning."),
+                (SprayStatus.Caution, $"Inversion possible: clear sky and light wind ({units.Speed(wind)}) between late evening and early morning."),
             _ => (SprayStatus.Go, "Inversion unlikely.")
         };
 
         return new SprayFactorResult("inversion", "Inversion risk", status, reason, null, string.Empty, IsEstimate: true);
     }
 
-    private SprayFactorResult EvaluateRain(Reading current, IReadOnlyList<HourlyForecastPoint> hourlyForecast, DateTimeOffset now)
+    private SprayFactorResult EvaluateRain(Reading current, Rules rules, IReadOnlyList<HourlyForecastPoint> hourlyForecast, DateTimeOffset now)
     {
+        var options = rules.Options;
         const string title = "Rain";
 
         if (current.IsObservation && MentionsPrecipitation(current.SkyText) && !IsChanceWording(current.SkyText))
@@ -278,6 +295,8 @@ public sealed class SprayRuleEngine(SprayRuleOptions options, TimeProvider timeP
 
     private static bool IsChanceWording(string text) =>
         text.Contains("chance", StringComparison.OrdinalIgnoreCase);
+
+    private sealed record Rules(SprayRuleOptions Options, UnitFormatter Units);
 
     private sealed record Reading(
         double TemperatureFahrenheit,

@@ -2,8 +2,13 @@ using PesticideWeatherApp.Domain;
 
 namespace PesticideWeatherApp.Application;
 
-public sealed class SprayOutlookBuilder(ISprayRuleEngine engine, SprayRuleOptions options) : ISprayOutlookBuilder
+public sealed class SprayOutlookBuilder(ISprayRuleEngine engine, ISpraySettingsStore settings) : ISprayOutlookBuilder
 {
+    public SprayOutlookBuilder(ISprayRuleEngine engine, SprayRuleOptions options)
+        : this(engine, new FixedSpraySettings(options))
+    {
+    }
+
     public SprayOutlook Build(
         SprayVerdict currentVerdict,
         IReadOnlyList<HourlyForecastPoint> hourlyForecast,
@@ -11,7 +16,7 @@ public sealed class SprayOutlookBuilder(ISprayRuleEngine engine, SprayRuleOption
         GeoCoordinate coordinate)
     {
         var now = currentVerdict.EvaluatedAt;
-        var horizon = now.AddHours(options.OutlookHours);
+        var horizon = now.AddHours(settings.Current.Thresholds.OutlookHours);
 
         var hours = hourlyForecast
             .Where(point => point.EndTime > now && point.StartTime < horizon)

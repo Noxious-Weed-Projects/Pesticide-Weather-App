@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:PesticideWeatherApp.App"
+             x:Class="PesticideWeatherApp.App.SettingsPage"
+             x:DataType="local:SettingsViewModel"
+             Title="Spray Settings"
+             BackgroundColor="#F4F0E4">
+    <ScrollView>
+        <VerticalStackLayout Padding="28" Spacing="18" MaximumWidthRequest="760" HorizontalOptions="Start">
+            <Label Text="Spray Settings" FontFamily="OpenSansSemibold" FontSize="26" TextColor="#22311F" SemanticProperties.HeadingLevel="Level1" />
+            <Label Text="Set these to match the product label. The defaults are general guidance only; the label and state regulations always take precedence."
+                   FontSize="14"
+                   TextColor="#3A4037" />
+
+            <Border Stroke="#D5CEBC" StrokeThickness="1" BackgroundColor="#FFF9EC" Padding="18" StrokeShape="RoundRectangle 20">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Units" FontFamily="OpenSansSemibold" FontSize="17" TextColor="#22311F" />
+                    <Picker Title="Units"
+                            ItemsSource="{Binding UnitChoices}"
+                            SelectedIndex="{Binding SelectedUnitIndex}"
+                            WidthRequest="260"
+                            HorizontalOptions="Start" />
+                    <Label Text="Applies to the verdict, spray factors, current conditions and hourly forecast. National Weather Service forecast text stays as written."
+                           FontSize="12"
+                           TextColor="#4E5A4E" />
+                </VerticalStackLayout>
+            </Border>
+
+            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Groups}" Spacing="14">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="local:ThresholdGroupItem">
+                        <Border Stroke="#D5CEBC" StrokeThickness="1" BackgroundColor="#FCF8EF" Padding="18" StrokeShape="RoundRectangle 20">
+                            <VerticalStackLayout Spacing="10">
+                                <Label Text="{Binding Name}" FontFamily="OpenSansSemibold" FontSize="17" TextColor="#22311F" />
+                                <VerticalStackLayout BindableLayout.ItemsSource="{Binding Fields}" Spacing="8">
+                                    <BindableLayout.ItemTemplate>
+                                        <DataTemplate x:DataType="local:ThresholdFieldItem">
+                                            <Grid ColumnDefinitions="220,120,Auto" ColumnSpacing="10">
+                                                <Label Text="{Binding Label}" FontSize="14" TextColor="#22311F" VerticalOptions="Center" />
+                                                <Entry Grid.Column="1"
+                                                       Text="{Binding Text, Mode=TwoWay}"
+                                                       Keyboard="Numeric"
+                                                       SemanticProperties.Description="{Binding Label}" />
+                                                <Label Grid.Column="2" Text="{Binding Unit}" FontSize="14" TextColor="#4E5A4E" VerticalOptions="Center" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </BindableLayout.ItemTemplate>
+                                </VerticalStackLayout>
+                            </VerticalStackLayout>
+                        </Border>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </VerticalStackLayout>
+
+            <Border IsVisible="{Binding HasErrors}" Stroke="#A63B2D" StrokeThickness="1.5" BackgroundColor="#F9E3DE" Padding="16" StrokeShape="RoundRectangle 16">
+                <VerticalStackLayout Spacing="4">
+                    <Label Text="Not saved. Fix these first:" FontFamily="OpenSansSemibold" FontSize="14" TextColor="#7A2A20" />
+                    <Label Text="{Binding ErrorText}" FontSize="14" TextColor="#7A2A20" />
+                </VerticalStackLayout>
+            </Border>
+
+            <HorizontalStackLayout Spacing="12">
+                <Button Text="Save"
+                        Command="{Binding SaveCommand}"
+                        Padding="22,10"
+                        BackgroundColor="#355F39"
+                        TextColor="White"
+                        CornerRadius="16" />
+                <Button Text="Restore defaults"
+                        Command="{Binding RestoreDefaultsCommand}"
+                        Padding="16,10"
+                        BackgroundColor="#FFF9EC"
+                        TextColor="#22311F"
+                        BorderColor="#355F39"
+                        BorderWidth="1.5"
+                        CornerRadius="16" />
+            </HorizontalStackLayout>
+            <Label Text="Restore defaults fills in the default values. Nothing changes until you save." FontSize="12" TextColor="#4E5A4E" />
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

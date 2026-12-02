@@ -4,6 +4,7 @@
              xmlns:local="clr-namespace:PesticideWeatherApp.App"
              x:Class="PesticideWeatherApp.App.MainPage"
              x:DataType="local:MainPageViewModel"
+             NavigationPage.HasNavigationBar="False"
              BackgroundColor="#F4F0E4">
     <ScrollView>
         <VerticalStackLayout Padding="28" Spacing="18">
@@ -17,15 +18,23 @@
                     <Label Text="{Binding LocationLabel}" FontSize="14" TextColor="#6A7263" />
                 </VerticalStackLayout>
 
-                <Button Grid.Row="0"
-                        Grid.Column="1"
-                        Text="Refresh"
-                        Command="{Binding RefreshCommand}"
-                        IsEnabled="{Binding IsNotBusy}"
-                        Padding="16,10"
-                        BackgroundColor="#355F39"
-                        TextColor="White"
-                        CornerRadius="16" />
+                <HorizontalStackLayout Grid.Row="0" Grid.Column="1" Spacing="10" VerticalOptions="Start">
+                    <Button Text="Settings"
+                            Clicked="OnSettingsClicked"
+                            Padding="16,10"
+                            BackgroundColor="#FFF9EC"
+                            TextColor="#22311F"
+                            BorderColor="#355F39"
+                            BorderWidth="1.5"
+                            CornerRadius="16" />
+                    <Button Text="Refresh"
+                            Command="{Binding RefreshCommand}"
+                            IsEnabled="{Binding IsNotBusy}"
+                            Padding="16,10"
+                            BackgroundColor="#355F39"
+                            TextColor="White"
+                            CornerRadius="16" />
+                </HorizontalStackLayout>
 
                 <Label Grid.Row="1"
                        Grid.Column="0"
