@@ -13,7 +13,7 @@ Produce a signed Windows MSIX package for `win-x64` that can be installed direct
 - Project: [`src/PesticideWeatherApp.App/PesticideWeatherApp.App.csproj`](../src/PesticideWeatherApp.App/PesticideWeatherApp.App.csproj)
 - Package identity: `Flax.PesticideWeatherApp`
 - Publisher subject: `CN=Pesticide Weather App`
-- Package version: `0.2.2.0`
+- Package version: `0.2.3.0`
 - Default runtime: `win-x64`
 - MSIX output: `artifacts\packages\windows\win-x64\`
 - Publish output: `artifacts\publish\windows\win-x64\`
@@ -66,11 +66,11 @@ dotnet publish .\src\PesticideWeatherApp.App\PesticideWeatherApp.App.csproj `
 Run these on the installed MSIX, not the debug build. The package keeps its data in a different place and has limits the debug build does not.
 
 Install
-- Uninstall any earlier build first. Windows will not install a lower version over a higher one (0.2.2 after 1.1.0).
+- Uninstall any earlier build first. Windows will not install a lower version over a higher one (0.2.3 after 1.1.0).
 - Install the trusted certificate before opening the package.
 - At least once per release, install on a machine or virtual machine that has never had the .NET SDK on it, following the release notes exactly. The package needs the .NET 11 Runtime and the Windows App Runtime, and a developer machine already has both.
-- Install the generated MSIX and confirm the app name, icon, publisher, and version (0.2.2.0) look correct in Windows.
-- Open Settings in the app and confirm the version line at the bottom reads 0.2.2.
+- Install the generated MSIX and confirm the app name, icon, publisher, and version (0.2.3.0) look correct in Windows.
+- Open Settings in the app and confirm the version line at the bottom reads 0.2.3.
 
 Dashboard
 - Launch the app at a location in the United States. Confirm the verdict card (Go, Caution or No-go), the spray factors with a reason each, the 48-hour outlook strip, current conditions, alerts, hourly, and daily sections populate.
@@ -92,7 +92,7 @@ Outage
 - Reconnect. Confirm the banner clears within a few minutes without pressing Refresh.
 
 Location permission
-- On the first launch after a fresh install, Windows asks "Let Pesticide Weather App access your precise location?". Confirm the dashboard waits on "Finding the location" while the question is open, and loads after **Yes**.
+- On the first launch after a fresh install, Windows asks "Let Pesticide Weather App access your precise location?". Confirm the dashboard waits on "Finding the location" while the question is open, and loads after **Yes**. If the window was in the background and Windows did not ask, the dashboard says Windows has not asked yet; bring the window to the front, choose Refresh and confirm the question appears.
 - With no saved field in use, open Windows Settings, Privacy & security, Location and turn off **Let desktop apps access your location**. Windows treats this app as a desktop app, so its own switch in the list above has no effect. Restart the app and confirm the dashboard says "Location Needed", says location access is turned off, and points to Locations.
 - On the Locations page choose **Fill in from this device**. Confirm it shows the same message and fills in nothing.
 - Turn the switch back on and confirm the dashboard loads again, by itself within a few minutes or on Refresh. Windows may ask the permission question again.
@@ -103,7 +103,7 @@ Uninstall
 - Confirm uninstall and reinstall work cleanly.
 
 ## Versioning Checklist
-- For 0.2.2, `ApplicationDisplayVersion=0.2.2`, `ApplicationVersion=4`, `Version=0.2.2`, `WindowsPackageVersion=0.2.2.0`, and `Version="0.2.2.0"` on `Identity` in `Platforms/Windows/Package.appxmanifest`.
+- For 0.2.3, `ApplicationDisplayVersion=0.2.3`, `ApplicationVersion=5`, `Version=0.2.3`, `WindowsPackageVersion=0.2.3.0`, and `Version="0.2.3.0"` on `Identity` in `Platforms/Windows/Package.appxmanifest`.
 - Update all five together before each release. The package version must go up with every release, or Windows will refuse to install it over the previous one.
 - Keep the package publisher subject aligned with the signing certificate subject.
 - Write the release notes in `docs/release-notes/<version>.md`.
@@ -117,7 +117,7 @@ Uninstall
 - Keep those file names; the release notes refer to them.
 - Never attach or commit the `.pfx`; it holds the private signing key.
 - The package is not self-contained. The release notes must tell users to install the .NET 11 Runtime (x64) first.
-- Tag the release `v<version>`, for example `v0.2.2`, on the commit the package was built from.
+- Tag the release `v<version>`, for example `v0.2.3`, on the commit the package was built from.
 - Use the release notes file as the release description.
 
 ## Current Release Warnings

@@ -9,6 +9,9 @@ public sealed class MauiLocationService(TimeProvider timeProvider) : ILocationSe
     private const string AccessOffMessage =
         "Location access is turned off for Pesticide Weather App. Turn it on in Windows Settings under Privacy & security, Location.";
 
+    private const string NotAskedYetMessage =
+        "Windows has not yet asked whether Pesticide Weather App may use this device's location. Bring this window to the front and choose Refresh, then answer Yes when Windows asks.";
+
     /// <summary>How long Windows is given to find the device.</summary>
     private static readonly TimeSpan FixTimeout = TimeSpan.FromSeconds(15);
 
@@ -29,7 +32,13 @@ public sealed class MauiLocationService(TimeProvider timeProvider) : ILocationSe
             if (permission != PermissionStatus.Granted)
             {
                 earlierFix = null;
-                return new LocationAcquisitionResult(LocationAvailability.PermissionDenied, null, AccessOffMessage);
+
+                // Unknown means nobody has answered yet, for example because Windows could not show its
+                // question while the window was in the background. That is not the same as turned off.
+                return new LocationAcquisitionResult(
+                    LocationAvailability.PermissionDenied,
+                    null,
+                    permission == PermissionStatus.Unknown ? NotAskedYetMessage : AccessOffMessage);
             }
 
             Location? location;
