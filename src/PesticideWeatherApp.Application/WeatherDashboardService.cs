@@ -6,7 +6,6 @@ public sealed class WeatherDashboardService(
     ILocationService locationService,
     INwsWeatherService nwsWeatherService,
     IGeofenceService geofenceService,
-    ICustomAlertService customAlertService,
     ISprayRuleEngine sprayRuleEngine,
     ISprayOutlookBuilder sprayOutlookBuilder,
     IWeatherGraphicsBuilder weatherGraphicsBuilder) : IWeatherDashboardService
@@ -39,7 +38,6 @@ public sealed class WeatherDashboardService(
             var hourlyForecast = await hourlyForecastTask;
             var dailyForecast = await dailyForecastTask;
             var nwsAlerts = await alertsTask;
-            var customAlerts = customAlertService.Evaluate(currentConditions, hourlyForecast);
             var sprayVerdict = sprayRuleEngine.Evaluate(currentConditions, hourlyForecast, nwsAlerts, resolvedLocation.Coordinate);
             var sprayOutlook = sprayOutlookBuilder.Build(sprayVerdict, hourlyForecast, nwsAlerts, resolvedLocation.Coordinate);
 
@@ -47,7 +45,6 @@ public sealed class WeatherDashboardService(
                 resolvedLocation,
                 currentConditions,
                 nwsAlerts,
-                customAlerts,
                 sprayVerdict,
                 sprayOutlook,
                 hourlyForecast,

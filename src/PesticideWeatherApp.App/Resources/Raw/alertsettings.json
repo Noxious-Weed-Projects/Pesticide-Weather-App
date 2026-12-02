@@ -1,9 +1,0 @@
-{
-  "highTemperatureFahrenheit": 90,
-  "lowTemperatureFahrenheit": 50,
-  "calmWindThresholdMph": 3,
-  "highWindThresholdMph": 15,
-  "approachingRainProbabilityPercent": 45,
-  "approachingRainQpfInches": 0.01,
-  "approachingRainWindowHours": 4
-}

@@ -5,7 +5,7 @@ using PesticideWeatherApp.Domain;
 
 namespace PesticideWeatherApp.App;
 
-public sealed class MainPageViewModel(IWeatherDashboardService dashboardService) : ObservableObject
+public sealed class MainPageViewModel(IWeatherDashboardService dashboardService, SprayRuleOptions sprayRuleOptions) : ObservableObject
 {
     private const int HourlyItemsShown = 12;
 
@@ -24,7 +24,16 @@ public sealed class MainPageViewModel(IWeatherDashboardService dashboardService)
     private string currentGraphicBackground = "#E8ECE4";
     private string currentGraphicAccent = "#3D6B45";
     private double currentGraphicFill = 0.1;
+    private string verdictStatus = string.Empty;
+    private string verdictMessage = string.Empty;
+    private string verdictAccent = GoAccent;
+    private string verdictBackground = GoBackground;
+    private string windowHeadline = string.Empty;
+    private string windowDetail = string.Empty;
+    private string missingFactors = string.Empty;
 
+    public ObservableCollection<SprayFactorItem> FactorItems { get; } = [];
+    public ObservableCollection<SprayHourItem> OutlookItems { get; } = [];
     public ObservableCollection<DashboardAlertItem> AlertItems { get; } = [];
     public ObservableCollection<QuickFactItem> QuickFacts { get; } = [];
     public ObservableCollection<ForecastDisplayItem> HourlyItems { get; } = [];
@@ -124,6 +133,56 @@ public sealed class MainPageViewModel(IWeatherDashboardService dashboardService)
         private set => SetProperty(ref currentGraphicFill, value);
     }
 
+    public string VerdictStatus
+    {
+        get => verdictStatus;
+        private set => SetProperty(ref verdictStatus, value);
+    }
+
+    public string VerdictMessage
+    {
+        get => verdictMessage;
+        private set => SetProperty(ref verdictMessage, value);
+    }
+
+    public string VerdictAccent
+    {
+        get => verdictAccent;
+        private set => SetProperty(ref verdictAccent, value);
+    }
+
+    public string VerdictBackground
+    {
+        get => verdictBackground;
+        private set => SetProperty(ref verdictBackground, value);
+    }
+
+    public string WindowHeadline
+    {
+        get => windowHeadline;
+        private set => SetProperty(ref windowHeadline, value);
+    }
+
+    public string WindowDetail
+    {
+        get => windowDetail;
+        private set => SetProperty(ref windowDetail, value);
+    }
+
+    public string MissingFactors
+    {
+        get => missingFactors;
+        private set
+        {
+            if (SetProperty(ref missingFactors, value))
+            {
+                OnPropertyChanged(nameof(HasMissingFactors));
+            }
+        }
+    }
+
+    public bool HasMissingFactors => MissingFactors.Length > 0;
+    public bool HasOutlook => OutlookItems.Count > 0;
     public bool HasAlerts => AlertItems.Count > 0;
     public bool HasHourly => HourlyItems.Count > 0;
     public bool HasDaily => DailyItems.Count > 0;
@@ -162,6 +221,8 @@ public sealed class MainPageViewModel(IWeatherDashboardService dashboardService)
                 StateMessage = result.Message;
                 LocationLabel = "Rush County, Kansas only";
                 LastUpdated = $"Attempted {DateTime.Now:g}";
+                FactorItems.Clear();
+                OutlookItems.Clear();
                 AlertItems.Clear();
                 QuickFacts.Clear();
                 HourlyItems.Clear();
@@ -195,16 +256,71 @@ public sealed class MainPageViewModel(IWeatherDashboardService dashboardService)
         CurrentGraphicAccent = snapshot.CurrentGraphic.AccentHex;
         CurrentGraphicFill = snapshot.CurrentGraphic.FillPercent;
 
-        AlertItems.ReplaceWith(snapshot.CustomAlerts.Select(MapCustomAlert));
-        AlertItems.AddRange(snapshot.NwsAlerts.Select(MapNwsAlert));
+        ApplyVerdict(snapshot);
+        AlertItems.ReplaceWith(snapshot.NwsAlerts.Select(MapNwsAlert));
         QuickFacts.ReplaceWith(CreateQuickFacts(snapshot.CurrentConditions));
         HourlyItems.ReplaceWith(snapshot.HourlyForecast.Take(HourlyItemsShown).Select(MapHourlyItem));
         DailyItems.ReplaceWith(snapshot.DailyForecast.Select(MapDailyItem));
         RaiseCollectionFlags();
     }
 
+    private void ApplyVerdict(WeatherDashboardSnapshot snapshot)
+    {
+        var verdict = snapshot.SprayVerdict;
+        VerdictStatus = verdict.StatusDisplay.ToUpperInvariant();
+        VerdictMessage = verdict.Status switch
+        {
+            SprayStatus.Go => "Every spray factor is inside its range.",
+            SprayStatus.Caution => $"Marginal: {JoinTitles(verdict.Concerns)}.",
+            _ => $"Do not spray: {JoinTitles(verdict.Concerns.Where(concern => concern.Status == SprayStatus.NoGo))}."
+        };
+        VerdictAccent = ToAccentHex(verdict.Status);
+        VerdictBackground = ToBackgroundHex(verdict.Status);
+
+        var window = SprayWindowDescriber.Describe(snapshot.SprayOutlook, verdict.EvaluatedAt, sprayRuleOptions.OutlookHours);
+        WindowHeadline = window.Headline;
+        WindowDetail = window.Detail;
+
+        MissingFactors = verdict.MissingFactors.Count == 0
+            ? string.Empty
+            : $"Not reported, so not checked: {string.Join(", ", verdict.MissingFactors)}.";
+
+        FactorItems.ReplaceWith(verdict.Factors.Select(MapFactor));
+        OutlookItems.ReplaceWith(MapOutlook(snapshot.SprayOutlook));
+    }
+
+    private static string JoinTitles(IEnumerable<SprayFactorResult> factors) =>
+        string.Join(", ", factors.Select(factor => factor.Title.ToLowerInvariant()));
+
+    private static SprayFactorItem MapFactor(SprayFactorResult factor) =>
+        new(
+            factor.IsEstimate ? $"{factor.Title} (estimate)" : factor.Title,
+            ToStatusText(factor.Status),
+            factor.Reason,
+            ToAccentHex(factor.Status),
+            ToBackgroundHex(factor.Status));
+
+    private static IEnumerable<SprayHourItem> MapOutlook(SprayOutlook outlook)
+    {
+        DateTime? previousDay = null;
+        foreach (var hour in outlook.Hours)
+        {
+            // Label the day on the first hour and whenever the date changes.
+            var day = hour.StartTime.Date;
+            var dayLabel = day == previousDay ? string.Empty : hour.StartTime.ToString("ddd");
+            previousDay = day;
+
+            yield return new SprayHourItem(
+                dayLabel,
+                hour.StartTime.ToString("h tt").ToLowerInvariant(),
+                ToShortStatusText(hour.Status),
+                ToAccentHex(hour.Status));
+        }
+    }
+
     private void RaiseCollectionFlags()
     {
+        OnPropertyChanged(nameof(HasOutlook));
         OnPropertyChanged(nameof(HasAlerts));
         OnPropertyChanged(nameof(HasHourly));
         OnPropertyChanged(nameof(HasDaily));
@@ -217,16 +333,6 @@ public sealed class MainPageViewModel(IWeatherDashboardService dashboardService)
         yield return new QuickFactItem("Humidity", currentConditions.HumidityDisplay, "Relative humidity");
         yield return new QuickFactItem("Rain Risk", currentConditions.PrecipitationProbabilityPercent is null ? "N/A" : $"{currentConditions.PrecipitationProbabilityPercent}%", "Near-term precipitation chance");
         yield return new QuickFactItem("Observed", currentConditions.Timestamp.LocalDateTime.ToString("g"), currentConditions.Source);
-    }
-
-    private static DashboardAlertItem MapCustomAlert(CustomOperationalAlert alert)
-    {
-        return new DashboardAlertItem(
-            alert.Title,
-            alert.Source,
-            alert.Reason,
-            alert.TimeContext,
-            ToAccentHex(alert.Severity));
     }
 
     private static DashboardAlertItem MapNwsAlert(NwsAlert alert)
@@ -265,6 +371,46 @@ public sealed class MainPageViewModel(IWeatherDashboardService dashboardService)
             period.Graphic.FillPercent);
     }
 
+    private const string GoAccent = "#2F7A3B";
+    private const string GoBackground = "#E6F2E3";
+    private const string CautionAccent = "#8F5600";
+    private const string CautionBackground = "#FBF0D6";
+    private const string NoGoAccent = "#A63B2D";
+    private const string NoGoBackground = "#F9E3DE";
+
+    private static string ToAccentHex(SprayStatus status) =>
+        status switch
+        {
+            SprayStatus.Go => GoAccent,
+            SprayStatus.Caution => CautionAccent,
+            _ => NoGoAccent
+        };
+
+    private static string ToBackgroundHex(SprayStatus status) =>
+        status switch
+        {
+            SprayStatus.Go => GoBackground,
+            SprayStatus.Caution => CautionBackground,
+            _ => NoGoBackground
+        };
+
+    private static string ToStatusText(SprayStatus status) =>
+        status switch
+        {
+            SprayStatus.Go => "Go",
+            SprayStatus.Caution => "Caution",
+            _ => "No-go"
+        };
+
+    // The outlook strip pairs each colour with a word so status never depends on colour alone.
+    private static string ToShortStatusText(SprayStatus status) =>
+        status switch
+        {
+            SprayStatus.Go => "Go",
+            SprayStatus.Caution => "Caut",
+            _ => "No"
+        };
+
     private static string ToAccentHex(AlertSeverity severity) =>
         severity switch
         {
@@ -276,6 +422,10 @@ public sealed class MainPageViewModel(IWeatherDashboardService dashboardService)
 }
 
 public sealed record DashboardAlertItem(string Title, string Source, string Reason, string TimeContext, string AccentHex);
+
+public sealed record SprayFactorItem(string Title, string Status, string Reason, string AccentHex, string BackgroundHex);
+
+public sealed record SprayHourItem(string Day, string Hour, string Status, string AccentHex);
 
 public sealed record QuickFactItem(string Label, string Value, string Detail);
 

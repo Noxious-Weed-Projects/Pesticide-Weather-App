@@ -85,13 +85,15 @@ Active NWS alerts for the location (wind, thunderstorm, freeze, heat) are shown 
 | Area-served check | Geofence service | Confirm it covers the full US and wire the user message |
 | Spray rules | High/low temperature, calm wind, high wind, rain approaching | Gusts, humidity, Delta T, inversion risk, wind direction |
 | Verdict | Individual alerts only | Go / Caution / No-go verdict and spray windows |
-| Thresholds | Hard-coded defaults in `WeatherAlertRuleOptions` | User-editable settings, saved on the device |
+| Thresholds | Code defaults in `SprayRuleOptions` | User-editable settings, saved on the device |
 | Rule tests | `CustomAlertServiceTests` | Tests for each new factor; inject a clock in place of `DateTimeOffset.Now` |
 | Platforms | Windows MSIX | Android and iOS targets |
 
 Existing default differences to settle: the high-wind limit is 15 mph with no caution band, and the high-temperature limit is 90 °F.
 
 ## Milestones for version 0.1
+
+Milestones 1 to 3 are implemented.
 
 1. **Spray rule engine** — add humidity, gusts, Delta T, and inversion estimate to the Application project; return a verdict with reasons; full unit tests.
 2. **Spray windows** — apply the engine to the hourly forecast; next-window and 48-hour strip.
