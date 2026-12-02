@@ -13,7 +13,7 @@ Produce a signed Windows MSIX package for `win-x64` that can be installed direct
 - Project: [`src/PesticideWeatherApp.App/PesticideWeatherApp.App.csproj`](../src/PesticideWeatherApp.App/PesticideWeatherApp.App.csproj)
 - Package identity: `Flax.PesticideWeatherApp`
 - Publisher subject: `CN=Pesticide Weather App`
-- Package version: `0.1.0.0`
+- Package version: `0.2.0.0`
 - Default runtime: `win-x64`
 - MSIX output: `artifacts\packages\windows\win-x64\`
 - Publish output: `artifacts\publish\windows\win-x64\`
@@ -66,11 +66,11 @@ dotnet publish .\src\PesticideWeatherApp.App\PesticideWeatherApp.App.csproj `
 Run these on the installed MSIX, not the debug build. The package keeps its data in a different place and has limits the debug build does not.
 
 Install
-- Uninstall any earlier build first. Windows will not install a lower version over a higher one (0.1.0 after 1.1.0).
+- Uninstall any earlier build first. Windows will not install a lower version over a higher one (0.2.0 after 1.1.0).
 - Install the trusted certificate before opening the package.
 - At least once per release, install on a machine or virtual machine that has never had the .NET SDK on it, following the release notes exactly. The package needs the .NET 11 Runtime and the Windows App Runtime, and a developer machine already has both.
-- Install the generated MSIX and confirm the app name, icon, publisher, and version (0.1.0.0) look correct in Windows.
-- Open Settings in the app and confirm the version line at the bottom reads 0.1.0.
+- Install the generated MSIX and confirm the app name, icon, publisher, and version (0.2.0.0) look correct in Windows.
+- Open Settings in the app and confirm the version line at the bottom reads 0.2.0.
 
 Dashboard
 - Launch the app at a location in the United States. Confirm the verdict card (Go, Caution or No-go), the spray factors with a reason each, the 48-hour outlook strip, current conditions, alerts, hourly, and daily sections populate.
@@ -78,6 +78,7 @@ Dashboard
 
 Locations
 - Add a field by latitude and longitude. Confirm the dashboard switches to it and names it.
+- Under **Add a Field**, type a town in **Find a place**, choose **Use** on a result and confirm the name, latitude and longitude are filled in.
 - Close and reopen the app. Confirm the field is still saved and still in use.
 - Switch back to the device's location, then remove the field.
 - Add a field outside the United States (for example 51.5072, -0.1276). Confirm it is refused with the "outside the area served" message.
@@ -97,7 +98,7 @@ Uninstall
 - Confirm uninstall and reinstall work cleanly.
 
 ## Versioning Checklist
-- For 0.1.0, `ApplicationDisplayVersion=0.1.0`, `ApplicationVersion=1`, `Version=0.1.0`, `WindowsPackageVersion=0.1.0.0`, and `Version="0.1.0.0"` on `Identity` in `Platforms/Windows/Package.appxmanifest`.
+- For 0.2.0, `ApplicationDisplayVersion=0.2.0`, `ApplicationVersion=2`, `Version=0.2.0`, `WindowsPackageVersion=0.2.0.0`, and `Version="0.2.0.0"` on `Identity` in `Platforms/Windows/Package.appxmanifest`.
 - Update all five together before each release. The package version must go up with every release, or Windows will refuse to install it over the previous one.
 - Keep the package publisher subject aligned with the signing certificate subject.
 - Write the release notes in `docs/release-notes/<version>.md`.
@@ -111,7 +112,7 @@ Uninstall
 - Keep those file names; the release notes refer to them.
 - Never attach or commit the `.pfx`; it holds the private signing key.
 - The package is not self-contained. The release notes must tell users to install the .NET 11 Runtime (x64) first.
-- Tag the release `v<version>`, for example `v0.1.0`, on the commit the package was built from.
+- Tag the release `v<version>`, for example `v0.2.0`, on the commit the package was built from.
 - Use the release notes file as the release description.
 
 ## Current Release Warnings

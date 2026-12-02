@@ -4,7 +4,7 @@ Tells you whether the weather is suitable for spraying, for any location in the 
 
 It is a decision aid only. The product label and state regulations always take precedence.
 
-- Install: download the package from the [0.1.0 release](https://github.com/flaxj/Pesticide-Weather-App/releases/tag/v0.1.0) and follow its [release notes](docs/release-notes/0.1.0.md). Newer versions, when there are any, are on the [latest release](https://github.com/flaxj/Pesticide-Weather-App/releases/latest) page.
+- Install: download the package from the [0.2.0 release](https://github.com/flaxj/Pesticide-Weather-App/releases/tag/v0.2.0) and follow its [release notes](docs/release-notes/0.2.0.md). Newer versions, when there are any, are on the [latest release](https://github.com/flaxj/Pesticide-Weather-App/releases/latest) page.
 - Product plan: [docs/PLAN.md](docs/PLAN.md)
 - Building and publishing the Windows package: [docs/windows-sideload-publishing.md](docs/windows-sideload-publishing.md)
 
