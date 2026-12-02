@@ -183,6 +183,60 @@ public sealed class NwsWeatherServiceTests
         Assert.Equal(new DateTimeOffset(2026, 3, 19, 16, 0, 0, TimeSpan.Zero), noEnd.Ends);
     }
 
+    [Fact]
+    public async Task ResolveLocationAsync_ReportsOutsideTheAreaServed_WhenNwsHasNoSuchPoint()
+    {
+        // The stub answers 404 for any URL it was not given, as NWS does for points outside the United States.
+        var service = CreateService(new Dictionary<string, string>());
+        var london = new GeoCoordinate(51.5072, -0.1276);
+
+        var exception = await Assert.ThrowsAsync<PesticideWeatherApp.Application.LocationOutsideServiceAreaException>(
+            () => service.ResolveLocationAsync(london, CancellationToken.None));
+
+        Assert.Equal(london, exception.Coordinate);
+    }
+
+    [Fact]
+    public async Task ResolveLocationAsync_ReportsOutsideTheAreaServed_WhenNwsIssuesNoForecastForThePoint()
+    {
+        var service = CreateService(new Dictionary<string, string>
+        {
+            ["https://api.weather.gov/points/27.0000,-90.0000"] = """
+                { "properties": { "cwa": "LIX", "forecast": null, "forecastHourly": null } }
+                """
+        });
+
+        await Assert.ThrowsAsync<PesticideWeatherApp.Application.LocationOutsideServiceAreaException>(
+            () => service.ResolveLocationAsync(new GeoCoordinate(27, -90), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task ResolveLocationAsync_ReturnsThePlaceAndForecastLinks_ForAPointInTheUnitedStates()
+    {
+        var service = CreateService(new Dictionary<string, string>
+        {
+            ["https://api.weather.gov/points/42.0308,-93.6319"] = """
+                {
+                  "properties": {
+                    "cwa": "DMX",
+                    "forecast": "https://api.weather.gov/gridpoints/DMX/1,1/forecast",
+                    "forecastHourly": "https://api.weather.gov/gridpoints/DMX/1,1/forecast/hourly",
+                    "forecastZone": "https://api.weather.gov/zones/forecast/IAZ048",
+                    "county": "https://api.weather.gov/zones/county/IAC169",
+                    "observationStations": "https://api.weather.gov/gridpoints/DMX/1,1/stations",
+                    "relativeLocation": { "properties": { "city": "Ames", "state": "IA" } }
+                  }
+                }
+                """
+        });
+
+        var location = await service.ResolveLocationAsync(new GeoCoordinate(42.0308, -93.6319), CancellationToken.None);
+
+        Assert.Equal("Ames, IA", location.ForecastZoneName);
+        Assert.Equal("IAZ048", location.ForecastZoneId);
+        Assert.Equal("https://api.weather.gov/gridpoints/DMX/1,1/forecast/hourly", location.HourlyForecastUrl);
+    }
+
     private static NwsWeatherService CreateService(IReadOnlyDictionary<string, string> responses)
     {
         var client = new HttpClient(new StubHttpMessageHandler(responses))

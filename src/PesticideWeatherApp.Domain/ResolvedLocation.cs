@@ -9,7 +9,4 @@ public sealed record ResolvedLocation(
     string CountyName,
     string ForecastUrl,
     string HourlyForecastUrl,
-    string ObservationStationsUrl)
-{
-    public bool IsRushCountyZone => string.Equals(ForecastZoneId, "KSZ046", StringComparison.OrdinalIgnoreCase);
-}
+    string ObservationStationsUrl);

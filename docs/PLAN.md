@@ -29,7 +29,7 @@ Version 0.1 covers the 50 states and the territories NWS serves. A location outs
 | --- | --- |
 | `PesticideWeatherApp.Domain` | Records: conditions, forecast points, alerts, coordinates |
 | `PesticideWeatherApp.Application` | Interfaces and rules: dashboard service, spray rules, thresholds |
-| `PesticideWeatherApp.Infrastructure` | NWS client, geofence, weather graphics |
+| `PesticideWeatherApp.Infrastructure` | NWS client, weather graphics |
 | `PesticideWeatherApp.App` | MAUI UI, view models, device location |
 | `PesticideWeatherApp.Tests` | xUnit tests, NWS fixtures, live weather.gov verification |
 
@@ -93,7 +93,7 @@ Existing default differences to settle: the high-wind limit is 15 mph with no ca
 
 ## Milestones for version 0.1
 
-Milestones 1 to 4 are implemented.
+Milestones 1 to 5 are implemented, except place-name search in milestone 5: a location is entered as latitude and longitude or taken from the device.
 
 1. **Spray rule engine** — add humidity, gusts, Delta T, and inversion estimate to the Application project; return a verdict with reasons; full unit tests.
 2. **Spray windows** — apply the engine to the hourly forecast; next-window and 48-hour strip.

@@ -19,6 +19,14 @@
                 </VerticalStackLayout>
 
                 <HorizontalStackLayout Grid.Row="0" Grid.Column="1" Spacing="10" VerticalOptions="Start">
+                    <Button Text="Locations"
+                            Clicked="OnLocationsClicked"
+                            Padding="16,10"
+                            BackgroundColor="#FFF9EC"
+                            TextColor="#22311F"
+                            BorderColor="#355F39"
+                            BorderWidth="1.5"
+                            CornerRadius="16" />
                     <Button Text="Settings"
                             Clicked="OnSettingsClicked"
                             Padding="16,10"

@@ -25,7 +25,7 @@ public sealed class MauiLocationService : ILocationService
                 return new LocationAcquisitionResult(
                     LocationAvailability.Unavailable,
                     null,
-                    "The device location could not be determined. Turn on Windows location access and try again in Rush County, Kansas.");
+                    "The device location could not be determined. Turn on Windows location access and try again.");
             }
 
             return new LocationAcquisitionResult(

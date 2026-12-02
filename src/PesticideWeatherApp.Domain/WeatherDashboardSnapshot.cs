@@ -9,4 +9,5 @@ public sealed record WeatherDashboardSnapshot(
     IReadOnlyList<HourlyForecastPoint> HourlyForecast,
     IReadOnlyList<ForecastPeriod> DailyForecast,
     WeatherGraphicDescriptor CurrentGraphic,
-    DateTimeOffset GeneratedAt);
+    DateTimeOffset GeneratedAt,
+    SavedField? Field);

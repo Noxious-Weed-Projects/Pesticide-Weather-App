@@ -13,7 +13,7 @@
   <Properties>
     <DisplayName>Pesticide Weather App</DisplayName>
     <PublisherDisplayName>Pesticide Weather App</PublisherDisplayName>
-    <Description>Live NWS weather and spray-condition guidance for Rush County, Kansas.</Description>
+    <Description>Live NWS weather and spray-condition guidance for the United States.</Description>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
 
@@ -30,7 +30,7 @@
     <Application Id="App" Executable="$targetnametoken$.exe" EntryPoint="$targetentrypoint$">
       <uap:VisualElements
         DisplayName="Pesticide Weather App"
-        Description="Live NWS weather and spray-condition guidance for Rush County, Kansas."
+        Description="Live NWS weather and spray-condition guidance for the United States."
         Square150x150Logo="Assets\Square150x150Logo.png"
         Square44x44Logo="Assets\Square44x44Logo.png"
         BackgroundColor="transparent">

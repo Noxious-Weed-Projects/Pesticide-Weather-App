@@ -4,28 +4,39 @@ namespace PesticideWeatherApp.Application;
 
 public sealed class WeatherDashboardService(
     ILocationService locationService,
+    ISavedFieldStore savedFieldStore,
     INwsWeatherService nwsWeatherService,
-    IGeofenceService geofenceService,
     ISprayRuleEngine sprayRuleEngine,
     ISprayOutlookBuilder sprayOutlookBuilder,
     IWeatherGraphicsBuilder weatherGraphicsBuilder) : IWeatherDashboardService
 {
     public async Task<DashboardLoadResult> LoadAsync(CancellationToken cancellationToken)
     {
+        // Read once so the whole load is for one location even if the user switches part-way through.
+        var field = savedFieldStore.ActiveField;
+
         try
         {
-            var locationResult = await locationService.GetCurrentLocationAsync(cancellationToken);
-            if (locationResult.Availability != LocationAvailability.Success || locationResult.Coordinate is null)
+            GeoCoordinate coordinate;
+            if (field is not null)
             {
-                return new DashboardLoadResult(DashboardStatus.LocationUnavailable, null, locationResult.Message);
+                coordinate = field.Coordinate;
+            }
+            else
+            {
+                var locationResult = await locationService.GetCurrentLocationAsync(cancellationToken);
+                if (locationResult.Availability != LocationAvailability.Success || locationResult.Coordinate is null)
+                {
+                    return new DashboardLoadResult(
+                        DashboardStatus.LocationUnavailable,
+                        null,
+                        $"{locationResult.Message} You can also pick or add a saved field under Locations.");
+                }
+
+                coordinate = locationResult.Coordinate;
             }
 
-            var resolvedLocation = await nwsWeatherService.ResolveLocationAsync(locationResult.Coordinate, cancellationToken);
-            var geofence = geofenceService.Evaluate(resolvedLocation);
-            if (!geofence.IsAllowed)
-            {
-                return new DashboardLoadResult(DashboardStatus.OutOfArea, null, geofence.Message);
-            }
+            var resolvedLocation = await nwsWeatherService.ResolveLocationAsync(coordinate, cancellationToken);
 
             var currentConditionsTask = nwsWeatherService.GetCurrentConditionsAsync(resolvedLocation, cancellationToken);
             var hourlyForecastTask = nwsWeatherService.GetHourlyForecastAsync(resolvedLocation, cancellationToken);
@@ -50,9 +61,21 @@ public sealed class WeatherDashboardService(
                 hourlyForecast,
                 dailyForecast,
                 weatherGraphicsBuilder.BuildCurrentGraphic(currentConditions),
-                DateTimeOffset.Now);
+                DateTimeOffset.Now,
+                field);
 
-            return new DashboardLoadResult(DashboardStatus.Ready, snapshot, "Forecast loaded for Rush County, Kansas.");
+            var place = field is null
+                ? $"your location near {resolvedLocation.ForecastZoneName}"
+                : $"{field.Name}, near {resolvedLocation.ForecastZoneName}";
+            return new DashboardLoadResult(DashboardStatus.Ready, snapshot, $"Forecast loaded for {place}.");
+        }
+        catch (LocationOutsideServiceAreaException exception)
+        {
+            var where = field is null ? "Your device location" : $"\"{field.Name}\"";
+            return new DashboardLoadResult(
+                DashboardStatus.OutOfArea,
+                null,
+                $"{where} ({exception.Coordinate.DisplayLabel}) is outside the area served. Version 0.1 covers the United States only, where the National Weather Service provides forecasts. Choose another location under Locations.");
         }
         catch (Exception exception)
         {

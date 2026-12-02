@@ -8,14 +8,15 @@ namespace PesticideWeatherApp.App;
 public sealed class MainPageViewModel(IWeatherDashboardService dashboardService, ISpraySettingsStore settingsStore) : ObservableObject
 {
     private const int HourlyItemsShown = 12;
+    private const string NoLocationLabel = "United States";
 
     private Command? refreshCommand;
     private bool isBusy;
     private bool reloadRequested;
     private bool hasSnapshot;
     private string stateTitle = "Pesticide Weather App";
-    private string stateMessage = "Load weather to validate location, retrieve NWS data, and check spray conditions for Rush County, Kansas.";
-    private string locationLabel = "Rush County, Kansas only";
+    private string stateMessage = "Load weather to find your location, retrieve NWS data, and check spray conditions.";
+    private string locationLabel = NoLocationLabel;
     private string lastUpdated = "Not yet loaded";
     private string currentTemperature = "--";
     private string currentSummary = "Waiting for weather data";
@@ -218,8 +219,8 @@ public sealed class MainPageViewModel(IWeatherDashboardService dashboardService,
         try
         {
             IsBusy = true;
-            StateTitle = "Checking Rush County location";
-            StateMessage = "Resolving device location against NWS zone KSZ046 and loading live weather.";
+            StateTitle = "Loading weather";
+            StateMessage = "Finding the location and loading National Weather Service data.";
 
             var result = await dashboardService.LoadAsync(CancellationToken.None);
             if (result.Status != DashboardStatus.Ready || result.Snapshot is null)
@@ -227,12 +228,12 @@ public sealed class MainPageViewModel(IWeatherDashboardService dashboardService,
                 HasSnapshot = false;
                 StateTitle = result.Status switch
                 {
-                    DashboardStatus.OutOfArea => "Outside Rush County",
+                    DashboardStatus.OutOfArea => "Outside the Area Served",
                     DashboardStatus.LocationUnavailable => "Location Needed",
                     _ => "Weather Unavailable"
                 };
                 StateMessage = result.Message;
-                LocationLabel = "Rush County, Kansas only";
+                LocationLabel = NoLocationLabel;
                 LastUpdated = $"Attempted {DateTime.Now:g}";
                 FactorItems.Clear();
                 OutlookItems.Clear();
@@ -245,7 +246,7 @@ public sealed class MainPageViewModel(IWeatherDashboardService dashboardService,
             }
 
             ApplySnapshot(result.Snapshot);
-            StateTitle = "Rush County Spray Dashboard";
+            StateTitle = "Spray Dashboard";
             StateMessage = result.Message;
             HasSnapshot = true;
         }
@@ -258,7 +259,8 @@ public sealed class MainPageViewModel(IWeatherDashboardService dashboardService,
 
     private void ApplySnapshot(WeatherDashboardSnapshot snapshot)
     {
-        LocationLabel = $"{snapshot.Location.ForecastZoneName} ({snapshot.Location.ForecastZoneId})";
+        var place = $"{snapshot.Location.ForecastZoneName} ({snapshot.Location.Coordinate.DisplayLabel})";
+        LocationLabel = snapshot.Field is null ? $"Device location: {place}" : $"{snapshot.Field.Name}: {place}";
         LastUpdated = $"Updated {snapshot.GeneratedAt.LocalDateTime:g}";
         var units = new UnitFormatter(settingsStore.Current.Units);
         CurrentTemperature = units.Temperature(snapshot.CurrentConditions.TemperatureFahrenheit);

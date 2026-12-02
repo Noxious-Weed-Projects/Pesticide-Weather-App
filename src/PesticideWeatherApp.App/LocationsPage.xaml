@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:PesticideWeatherApp.App"
+             x:Class="PesticideWeatherApp.App.LocationsPage"
+             x:DataType="local:LocationsViewModel"
+             Title="Locations"
+             BackgroundColor="#F4F0E4">
+    <ScrollView>
+        <VerticalStackLayout Padding="28" Spacing="18" MaximumWidthRequest="760" HorizontalOptions="Start">
+            <Label Text="Choose where the dashboard checks spray conditions. Version 0.1 covers the United States."
+                   FontSize="14"
+                   TextColor="#3A4037" />
+
+            <Border Stroke="#D5CEBC" StrokeThickness="1.5" BackgroundColor="#FFF9EC" Padding="18" StrokeShape="RoundRectangle 20">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                    <VerticalStackLayout Spacing="4">
+                        <Label Text="This device's location" FontFamily="OpenSansSemibold" FontSize="17" TextColor="#22311F" />
+                        <Label Text="{Binding DeviceStatus}" FontSize="13" TextColor="#3A4037" />
+                    </VerticalStackLayout>
+                    <Button Grid.Column="1"
+                            Text="Use device location"
+                            Command="{Binding UseDeviceCommand}"
+                            IsVisible="{Binding IsDeviceNotActive}"
+                            Padding="16,10"
+                            BackgroundColor="#355F39"
+                            TextColor="White"
+                            CornerRadius="16"
+                            VerticalOptions="Center" />
+                </Grid>
+            </Border>
+
+            <VerticalStackLayout Spacing="10">
+                <Label Text="Saved Fields" FontFamily="OpenSansSemibold" FontSize="18" TextColor="#22311F" />
+                <Label Text="No fields saved yet. Add one below." IsVisible="{Binding HasNoFields}" FontSize="14" TextColor="#4E5A4E" />
+                <VerticalStackLayout BindableLayout.ItemsSource="{Binding Fields}" Spacing="10">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="local:SavedFieldItem">
+                            <Border Stroke="{Binding BorderHex}" StrokeThickness="1.5" BackgroundColor="#FCF8EF" Padding="16" StrokeShape="RoundRectangle 18">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                    <VerticalStackLayout Spacing="4">
+                                        <Label Text="{Binding Name}" FontFamily="OpenSansSemibold" FontSize="16" TextColor="#22311F" />
+                                        <Label Text="{Binding Detail}" FontSize="13" TextColor="#3A4037" />
+                                        <Label Text="{Binding Status}" IsVisible="{Binding IsActive}" FontFamily="OpenSansSemibold" FontSize="13" TextColor="#2F7A3B" />
+                                    </VerticalStackLayout>
+                                    <HorizontalStackLayout Grid.Column="1" Spacing="8" VerticalOptions="Center">
+                                        <Button Text="Use"
+                                                Command="{Binding UseCommand}"
+                                                IsVisible="{Binding IsNotActive}"
+                                                Padding="16,8"
+                                                BackgroundColor="#355F39"
+                                                TextColor="White"
+                                                CornerRadius="14" />
+                                        <Button Text="Remove"
+                                                Command="{Binding RemoveCommand}"
+                                                Padding="14,8"
+                                                BackgroundColor="#FFF9EC"
+                                                TextColor="#7A2A20"
+                                                BorderColor="#A63B2D"
+                                                BorderWidth="1.5"
+                                                CornerRadius="14" />
+                                    </HorizontalStackLayout>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+
+            <Border Stroke="#D5CEBC" StrokeThickness="1" BackgroundColor="#FCF8EF" Padding="18" StrokeShape="RoundRectangle 20">
+                <VerticalStackLayout Spacing="10">
+                    <Label Text="Add a Field" FontFamily="OpenSansSemibold" FontSize="17" TextColor="#22311F" />
+                    <Label Text="Enter the field's latitude and longitude in decimal degrees, or fill them in from where this device is now."
+                           FontSize="13"
+                           TextColor="#3A4037" />
+
+                    <Grid ColumnDefinitions="120,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="10" RowSpacing="8">
+                        <Label Text="Name" FontSize="14" TextColor="#22311F" VerticalOptions="Center" />
+                        <Entry Grid.Column="1" Text="{Binding NameText, Mode=TwoWay}" Placeholder="North quarter" MaxLength="40" SemanticProperties.Description="Field name" />
+
+                        <Label Grid.Row="1" Text="Latitude" FontSize="14" TextColor="#22311F" VerticalOptions="Center" />
+                        <Entry Grid.Row="1" Grid.Column="1" Text="{Binding LatitudeText, Mode=TwoWay}" Placeholder="38.4704" SemanticProperties.Description="Latitude in decimal degrees" />
+
+                        <Label Grid.Row="2" Text="Longitude" FontSize="14" TextColor="#22311F" VerticalOptions="Center" />
+                        <Entry Grid.Row="2" Grid.Column="1" Text="{Binding LongitudeText, Mode=TwoWay}" Placeholder="-99.3093" SemanticProperties.Description="Longitude in decimal degrees" />
+                    </Grid>
+
+                    <Border IsVisible="{Binding HasErrors}" Stroke="#A63B2D" StrokeThickness="1.5" BackgroundColor="#F9E3DE" Padding="14" StrokeShape="RoundRectangle 14">
+                        <Label Text="{Binding ErrorText}" FontSize="14" TextColor="#7A2A20" />
+                    </Border>
+
+                    <HorizontalStackLayout Spacing="12">
+                        <Button Text="Add field"
+                                Command="{Binding AddFieldCommand}"
+                                Padding="22,10"
+                                BackgroundColor="#355F39"
+                                TextColor="White"
+                                CornerRadius="16" />
+                        <Button Text="Fill in from this device"
+                                Command="{Binding FillFromDeviceCommand}"
+                                Padding="16,10"
+                                BackgroundColor="#FFF9EC"
+                                TextColor="#22311F"
+                                BorderColor="#355F39"
+                                BorderWidth="1.5"
+                                CornerRadius="16" />
+                        <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}" Color="#355F39" />
+                    </HorizontalStackLayout>
+                    <Label Text="A new field is checked with the National Weather Service and then becomes the location in use." FontSize="12" TextColor="#4E5A4E" />
+                </VerticalStackLayout>
+            </Border>
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

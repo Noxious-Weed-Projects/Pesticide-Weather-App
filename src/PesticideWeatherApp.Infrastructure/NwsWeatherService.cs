@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -16,10 +18,28 @@ public sealed class NwsWeatherService(HttpClient httpClient, JsonSerializerOptio
 
     public async Task<ResolvedLocation> ResolveLocationAsync(GeoCoordinate coordinate, CancellationToken cancellationToken)
     {
-        using var response = await CreateRequestAsync($"points/{coordinate.Latitude:F4},{coordinate.Longitude:F4}", cancellationToken);
-        var payload = await DeserializeAsync<NwsPointResponse>(response, cancellationToken);
+        // Invariant formatting: a comma decimal separator would break the URL.
+        var point = string.Create(CultureInfo.InvariantCulture, $"points/{coordinate.Latitude:F4},{coordinate.Longitude:F4}");
+
+        NwsPointResponse payload;
+        try
+        {
+            using var response = await CreateRequestAsync(point, cancellationToken);
+            payload = await DeserializeAsync<NwsPointResponse>(response, cancellationToken);
+        }
+        catch (HttpRequestException exception) when (exception.StatusCode == HttpStatusCode.NotFound)
+        {
+            // NWS answers 404 for points it does not forecast for, which is everywhere outside the United States.
+            throw new LocationOutsideServiceAreaException(coordinate);
+        }
 
         var properties = payload.Properties ?? throw new InvalidOperationException("NWS point response did not include properties.");
+        if (string.IsNullOrWhiteSpace(properties.Forecast) || string.IsNullOrWhiteSpace(properties.ForecastHourly))
+        {
+            // Offshore and other points NWS knows about but issues no land forecast for.
+            throw new LocationOutsideServiceAreaException(coordinate);
+        }
+
         var forecastZoneId = properties.ForecastZone?.Split('/').LastOrDefault() ?? string.Empty;
         var countyZoneId = properties.County?.Split('/').LastOrDefault() ?? string.Empty;
 
@@ -32,8 +52,8 @@ public sealed class NwsWeatherService(HttpClient httpClient, JsonSerializerOptio
                 : forecastZoneId,
             countyZoneId,
             countyZoneId,
-            properties.Forecast ?? throw new InvalidOperationException("NWS point response did not include a forecast URL."),
-            properties.ForecastHourly ?? throw new InvalidOperationException("NWS point response did not include an hourly forecast URL."),
+            properties.Forecast,
+            properties.ForecastHourly,
             properties.ObservationStations ?? throw new InvalidOperationException("NWS point response did not include observation stations URL."));
     }
 

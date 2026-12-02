@@ -19,10 +19,9 @@ public static class ServiceRegistration
         });
 
         services.AddSingleton<ILocationService, MauiLocationService>();
-        services.AddSingleton<IGeofenceService, GeofenceService>();
         services.AddSingleton<IWeatherGraphicsBuilder, WeatherGraphicsBuilder>();
-        services.AddSingleton<ISettingsStorage, PreferencesSettingsStorage>();
-        services.AddSingleton<ISpraySettingsStore, SpraySettingsStore>();
+        services.AddSingleton<ISpraySettingsStore>(_ => new SpraySettingsStore(new PreferencesSettingsStorage("spray-settings")));
+        services.AddSingleton<ISavedFieldStore>(_ => new SavedFieldStore(new FileSettingsStorage("saved-fields.json")));
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<ISprayRuleEngine, SprayRuleEngine>();
         services.AddSingleton<ISprayOutlookBuilder, SprayOutlookBuilder>();
@@ -31,6 +30,8 @@ public static class ServiceRegistration
         services.AddSingleton<MainPageViewModel>();
         services.AddSingleton<SettingsViewModel>();
         services.AddSingleton<SettingsPage>();
+        services.AddSingleton<LocationsViewModel>();
+        services.AddSingleton<LocationsPage>();
         services.AddSingleton<MainPage>();
 
         return services;

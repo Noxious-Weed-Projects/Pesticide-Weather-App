@@ -66,12 +66,12 @@ dotnet publish .\src\PesticideWeatherApp.App\PesticideWeatherApp.App.csproj `
 ## Smoke Test Checklist
 - Install the trusted certificate before opening the package.
 - Install the generated MSIX and confirm the app name, icon, publisher, and version look correct in Windows.
-- Launch the app inside Rush County, Kansas and verify the current conditions, alerts, hourly, and daily forecast sections populate.
+- Launch the app at a location in the United States and verify the current conditions, alerts, hourly, and daily forecast sections populate.
 - Confirm the blocked flows:
   - location denied
   - location disabled
   - location unavailable
-  - outside Rush County
+  - a location outside the United States
 - Confirm uninstall and reinstall work cleanly.
 
 ## Versioning Checklist

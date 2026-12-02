@@ -8,7 +8,6 @@
              BackgroundColor="#F4F0E4">
     <ScrollView>
         <VerticalStackLayout Padding="28" Spacing="18" MaximumWidthRequest="760" HorizontalOptions="Start">
-            <Label Text="Spray Settings" FontFamily="OpenSansSemibold" FontSize="26" TextColor="#22311F" SemanticProperties.HeadingLevel="Level1" />
             <Label Text="Set these to match the product label. The defaults are general guidance only; the label and state regulations always take precedence."
                    FontSize="14"
                    TextColor="#3A4037" />
@@ -16,7 +15,7 @@
             <Border Stroke="#D5CEBC" StrokeThickness="1" BackgroundColor="#FFF9EC" Padding="18" StrokeShape="RoundRectangle 20">
                 <VerticalStackLayout Spacing="8">
                     <Label Text="Units" FontFamily="OpenSansSemibold" FontSize="17" TextColor="#22311F" />
-                    <Picker Title="Units"
+                    <Picker SemanticProperties.Description="Units"
                             ItemsSource="{Binding UnitChoices}"
                             SelectedIndex="{Binding SelectedUnitIndex}"
                             WidthRequest="260"

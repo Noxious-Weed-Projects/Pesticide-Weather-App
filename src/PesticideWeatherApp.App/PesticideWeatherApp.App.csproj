@@ -10,7 +10,7 @@
     <ApplicationTitle>Pesticide Weather App</ApplicationTitle>
     <ApplicationId>com.flax.pesticideweatherapp</ApplicationId>
     <AssemblyTitle>Pesticide Weather App</AssemblyTitle>
-    <Description>Live NWS weather and spray-condition guidance for Rush County, Kansas.</Description>
+    <Description>Live NWS weather and spray-condition guidance for the United States.</Description>
     <ApplicationDisplayVersion>1.1.0</ApplicationDisplayVersion>
     <ApplicationVersion>2</ApplicationVersion>
     <Version>1.1.0</Version>
@@ -27,7 +27,7 @@
     <WindowsPackageIdentityName>Flax.PesticideWeatherApp</WindowsPackageIdentityName>
     <WindowsPublisher>CN=Pesticide Weather App</WindowsPublisher>
     <WindowsPublisherDisplayName>Pesticide Weather App</WindowsPublisherDisplayName>
-    <WindowsPackageDescription>Live NWS weather and spray-condition guidance for Rush County, Kansas.</WindowsPackageDescription>
+    <WindowsPackageDescription>Live NWS weather and spray-condition guidance for the United States.</WindowsPackageDescription>
     <WindowsPackageVersion>1.1.0.0</WindowsPackageVersion>
     <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</SupportedOSPlatformVersion>
     <TargetPlatformMinVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</TargetPlatformMinVersion>
