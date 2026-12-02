@@ -70,7 +70,7 @@ public sealed class WeatherDashboardService(
             return new DashboardLoadResult(
                 DashboardStatus.OutOfArea,
                 null,
-                $"{where} ({exception.Coordinate.DisplayLabel}) is outside the area served. Version 0.1 covers the United States only, where the National Weather Service provides forecasts. Choose another location under Locations.");
+                $"{where} ({exception.Coordinate.DisplayLabel}) is outside the area served. This version covers the United States only, where the National Weather Service provides forecasts. Choose another location under Locations.");
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

@@ -8,7 +8,7 @@
              BackgroundColor="#F4F0E4">
     <ScrollView>
         <VerticalStackLayout Padding="28" Spacing="18" MaximumWidthRequest="760" HorizontalOptions="Start">
-            <Label Text="Choose where the dashboard checks spray conditions. Version 0.1 covers the United States."
+            <Label Text="Choose where the dashboard checks spray conditions. This version covers the United States."
                    FontSize="14"
                    TextColor="#3A4037" />
 
@@ -70,9 +70,45 @@
             <Border Stroke="#D5CEBC" StrokeThickness="1" BackgroundColor="#FCF8EF" Padding="18" StrokeShape="RoundRectangle 20">
                 <VerticalStackLayout Spacing="10">
                     <Label Text="Add a Field" FontFamily="OpenSansSemibold" FontSize="17" TextColor="#22311F" />
-                    <Label Text="Enter the field's latitude and longitude in decimal degrees, or fill them in from where this device is now."
+                    <Label Text="Find a town or city to start from, enter the field's latitude and longitude in decimal degrees, or fill them in from where this device is now."
                            FontSize="13"
                            TextColor="#3A4037" />
+
+                    <Grid ColumnDefinitions="120,*" ColumnSpacing="10">
+                        <Label Text="Find a place" FontSize="14" TextColor="#22311F" VerticalOptions="Center" />
+                        <Entry Grid.Column="1"
+                               Text="{Binding SearchText, Mode=TwoWay}"
+                               Placeholder="Bison, KS"
+                               MaxLength="60"
+                               ClearButtonVisibility="WhileEditing"
+                               SemanticProperties.Description="Town or city name, optionally followed by the state" />
+                    </Grid>
+
+                    <Label IsVisible="{Binding HasSearchStatus}" Text="{Binding SearchStatus}" FontSize="13" TextColor="#3A4037" Margin="130,0,0,0" />
+
+                    <VerticalStackLayout IsVisible="{Binding HasPlaceResults}" BindableLayout.ItemsSource="{Binding PlaceResults}" Spacing="6" Margin="130,0,0,0">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="local:PlaceResultItem">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                    <VerticalStackLayout VerticalOptions="Center">
+                                        <Label Text="{Binding Title}" FontFamily="OpenSansSemibold" FontSize="14" TextColor="#22311F" />
+                                        <Label Text="{Binding Detail}" FontSize="12" TextColor="#4E5A4E" />
+                                    </VerticalStackLayout>
+                                    <Button Grid.Column="1"
+                                            Text="Use"
+                                            Command="{Binding UseCommand}"
+                                            SemanticProperties.Description="{Binding Title, StringFormat='Use {0}'}"
+                                            Padding="16,6"
+                                            BackgroundColor="#FFF9EC"
+                                            TextColor="#22311F"
+                                            BorderColor="#355F39"
+                                            BorderWidth="1.5"
+                                            CornerRadius="14" />
+                                </Grid>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+
 
                     <Grid ColumnDefinitions="120,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="10" RowSpacing="8">
                         <Label Text="Name" FontSize="14" TextColor="#22311F" VerticalOptions="Center" />

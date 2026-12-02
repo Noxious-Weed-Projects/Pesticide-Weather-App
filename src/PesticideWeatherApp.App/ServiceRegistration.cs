@@ -26,6 +26,7 @@ public static class ServiceRegistration
         services.AddSingleton<ISpraySettingsStore>(_ => new SpraySettingsStore(new PreferencesSettingsStorage("spray-settings")));
         services.AddSingleton<ISavedFieldStore>(_ => new SavedFieldStore(new FileSettingsStorage("saved-fields.json")));
         services.AddSingleton<IWeatherReportCache>(_ => new WeatherReportCache(new FileSettingsStorage("last-weather.json")));
+        services.AddSingleton<IPlaceSearch>(_ => new PlaceSearch(() => FileSystem.OpenAppPackageFileAsync("us-places.txt")));
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<ISprayRuleEngine, SprayRuleEngine>();
         services.AddSingleton<ISprayOutlookBuilder, SprayOutlookBuilder>();
