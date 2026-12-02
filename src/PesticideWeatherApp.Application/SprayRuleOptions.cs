@@ -32,6 +32,9 @@ public sealed record SprayRuleOptions
     /// <summary>The inversion period runs from this long before sunset to this long after sunrise.</summary>
     public double InversionHoursAroundNight { get; init; } = 2;
 
+    /// <summary>How far ahead the hour-by-hour spray outlook runs.</summary>
+    public int OutlookHours { get; init; } = 48;
+
     public int RainfastWindowHours { get; init; } = 4;
     public int RainCautionProbabilityPercent { get; init; } = 30;
     public int RainMaximumProbabilityPercent { get; init; } = 45;

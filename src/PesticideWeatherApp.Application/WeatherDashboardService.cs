@@ -8,6 +8,7 @@ public sealed class WeatherDashboardService(
     IGeofenceService geofenceService,
     ICustomAlertService customAlertService,
     ISprayRuleEngine sprayRuleEngine,
+    ISprayOutlookBuilder sprayOutlookBuilder,
     IWeatherGraphicsBuilder weatherGraphicsBuilder) : IWeatherDashboardService
 {
     public async Task<DashboardLoadResult> LoadAsync(CancellationToken cancellationToken)
@@ -40,6 +41,7 @@ public sealed class WeatherDashboardService(
             var nwsAlerts = await alertsTask;
             var customAlerts = customAlertService.Evaluate(currentConditions, hourlyForecast);
             var sprayVerdict = sprayRuleEngine.Evaluate(currentConditions, hourlyForecast, nwsAlerts, resolvedLocation.Coordinate);
+            var sprayOutlook = sprayOutlookBuilder.Build(sprayVerdict, hourlyForecast, nwsAlerts, resolvedLocation.Coordinate);
 
             var snapshot = new WeatherDashboardSnapshot(
                 resolvedLocation,
@@ -47,6 +49,7 @@ public sealed class WeatherDashboardService(
                 nwsAlerts,
                 customAlerts,
                 sprayVerdict,
+                sprayOutlook,
                 hourlyForecast,
                 dailyForecast,
                 weatherGraphicsBuilder.BuildCurrentGraphic(currentConditions),

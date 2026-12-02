@@ -138,6 +138,51 @@ public sealed class NwsWeatherServiceTests
         Assert.Equal("NWS hourly forecast fallback from La Crosse, KS because no station observation was available", result.Source);
     }
 
+    [Fact]
+    public async Task GetActiveAlertsAsync_UsesHazardOnsetAndFallsBackToExpiry_ForTheAlertPeriod()
+    {
+        var service = CreateService(new Dictionary<string, string>
+        {
+            ["https://api.weather.gov/alerts/active?zone=KSZ046"] = """
+                {
+                  "features": [
+                    {
+                      "id": "issued-ahead",
+                      "properties": {
+                        "event": "Red Flag Warning",
+                        "severity": "Severe",
+                        "effective": "2026-03-19T15:00:00Z",
+                        "onset": "2026-03-20T17:00:00Z",
+                        "ends": "2026-03-21T01:00:00Z",
+                        "expires": "2026-03-20T03:00:00Z"
+                      }
+                    },
+                    {
+                      "id": "no-end",
+                      "properties": {
+                        "event": "Special Weather Statement",
+                        "severity": "Moderate",
+                        "effective": "2026-03-19T15:00:00Z",
+                        "ends": null,
+                        "expires": "2026-03-19T16:00:00Z"
+                      }
+                    }
+                  ]
+                }
+                """
+        });
+
+        var alerts = await service.GetActiveAlertsAsync(CreateLocation(), CancellationToken.None);
+
+        var issuedAhead = alerts.Single(alert => alert.Id == "issued-ahead");
+        Assert.Equal(new DateTimeOffset(2026, 3, 20, 17, 0, 0, TimeSpan.Zero), issuedAhead.Effective);
+        Assert.Equal(new DateTimeOffset(2026, 3, 21, 1, 0, 0, TimeSpan.Zero), issuedAhead.Ends);
+
+        var noEnd = alerts.Single(alert => alert.Id == "no-end");
+        Assert.Equal(new DateTimeOffset(2026, 3, 19, 15, 0, 0, TimeSpan.Zero), noEnd.Effective);
+        Assert.Equal(new DateTimeOffset(2026, 3, 19, 16, 0, 0, TimeSpan.Zero), noEnd.Ends);
+    }
+
     private static NwsWeatherService CreateService(IReadOnlyDictionary<string, string> responses)
     {
         var client = new HttpClient(new StubHttpMessageHandler(responses))

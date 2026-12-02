@@ -11,6 +11,9 @@ public sealed class NwsWeatherService(HttpClient httpClient, JsonSerializerOptio
     private const string LiveObservationSource = "NWS live station observation";
     private const string HourlyForecastFallbackSource = "NWS hourly forecast fallback";
 
+    // The 48-hour spray outlook, the hour already under way, and the rain look-ahead past the last hour.
+    private const int HourlyPeriodsToLoad = 54;
+
     public async Task<ResolvedLocation> ResolveLocationAsync(GeoCoordinate coordinate, CancellationToken cancellationToken)
     {
         using var response = await CreateRequestAsync($"points/{coordinate.Latitude:F4},{coordinate.Longitude:F4}", cancellationToken);
@@ -82,7 +85,7 @@ public sealed class NwsWeatherService(HttpClient httpClient, JsonSerializerOptio
         var payload = await DeserializeAsync<NwsForecastResponse>(response, cancellationToken);
 
         return payload.Properties?.Periods?
-            .Take(12)
+            .Take(HourlyPeriodsToLoad)
             .Select(period => new HourlyForecastPoint(
                 period.StartTime ?? DateTimeOffset.Now,
                 period.EndTime ?? DateTimeOffset.Now.AddHours(1),
@@ -139,8 +142,10 @@ public sealed class NwsWeatherService(HttpClient httpClient, JsonSerializerOptio
                 feature.Properties?.Headline ?? feature.Properties?.Event ?? "Weather Alert",
                 MapSeverity(feature.Properties?.Severity),
                 feature.Properties?.Urgency ?? "Unknown",
-                feature.Properties?.Effective,
-                feature.Properties?.Ends,
+                // "effective" is when the alert was issued and "ends" is often absent, so prefer the
+                // hazard's own start and fall back to the message expiry for its end.
+                feature.Properties?.Onset ?? feature.Properties?.Effective,
+                feature.Properties?.Ends ?? feature.Properties?.Expires,
                 feature.Properties?.Description ?? "No description provided.",
                 feature.Properties?.Instruction ?? "Monitor official NWS guidance."))
             .OrderByDescending(alert => alert.Severity)
@@ -318,7 +323,9 @@ public sealed class NwsWeatherService(HttpClient httpClient, JsonSerializerOptio
         [property: JsonPropertyName("severity")] string? Severity,
         [property: JsonPropertyName("urgency")] string? Urgency,
         [property: JsonPropertyName("effective")] DateTimeOffset? Effective,
+        [property: JsonPropertyName("onset")] DateTimeOffset? Onset,
         [property: JsonPropertyName("ends")] DateTimeOffset? Ends,
+        [property: JsonPropertyName("expires")] DateTimeOffset? Expires,
         [property: JsonPropertyName("description")] string? Description,
         [property: JsonPropertyName("instruction")] string? Instruction);
 

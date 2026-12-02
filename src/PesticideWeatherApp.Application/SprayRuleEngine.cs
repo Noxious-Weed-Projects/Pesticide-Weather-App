@@ -13,7 +13,43 @@ public sealed class SprayRuleEngine(SprayRuleOptions options, TimeProvider timeP
         IReadOnlyList<NwsAlert> nwsAlerts,
         GeoCoordinate coordinate)
     {
-        var now = timeProvider.GetUtcNow();
+        var reading = new Reading(
+            currentConditions.TemperatureFahrenheit,
+            currentConditions.RelativeHumidityPercent,
+            currentConditions.WindSpeedMph,
+            currentConditions.WindGustMph,
+            currentConditions.Summary,
+            IsObservation: true);
+
+        return Evaluate(reading, timeProvider.GetUtcNow(), hourlyForecast, nwsAlerts, coordinate);
+    }
+
+    public SprayVerdict EvaluateForecastHour(
+        HourlyForecastPoint hour,
+        IReadOnlyList<HourlyForecastPoint> hourlyForecast,
+        IReadOnlyList<NwsAlert> nwsAlerts,
+        GeoCoordinate coordinate)
+    {
+        // The NWS hourly forecast carries no gusts, so that factor is reported as missing.
+        var reading = new Reading(
+            hour.TemperatureFahrenheit,
+            hour.RelativeHumidityPercent,
+            hour.WindSpeedMph,
+            null,
+            hour.ShortForecast,
+            IsObservation: false);
+
+        return Evaluate(reading, hour.StartTime, hourlyForecast, nwsAlerts, coordinate);
+    }
+
+    /// <summary>Grades one set of conditions as of <paramref name="now"/>, the time they apply to.</summary>
+    private SprayVerdict Evaluate(
+        Reading currentConditions,
+        DateTimeOffset now,
+        IReadOnlyList<HourlyForecastPoint> hourlyForecast,
+        IReadOnlyList<NwsAlert> nwsAlerts,
+        GeoCoordinate coordinate)
+    {
         var factors = new List<SprayFactorResult>();
         var missing = new List<string>();
 
@@ -47,7 +83,7 @@ public sealed class SprayRuleEngine(SprayRuleOptions options, TimeProvider timeP
         }
     }
 
-    private SprayFactorResult EvaluateWind(CurrentConditions current)
+    private SprayFactorResult EvaluateWind(Reading current)
     {
         var wind = current.WindSpeedMph;
         var (status, reason) = wind switch
@@ -64,7 +100,7 @@ public sealed class SprayRuleEngine(SprayRuleOptions options, TimeProvider timeP
         return new SprayFactorResult("wind", "Wind", status, reason, wind, "mph");
     }
 
-    private SprayFactorResult? EvaluateGusts(CurrentConditions current)
+    private SprayFactorResult? EvaluateGusts(Reading current)
     {
         if (current.WindGustMph is not { } gust)
         {
@@ -83,7 +119,7 @@ public sealed class SprayRuleEngine(SprayRuleOptions options, TimeProvider timeP
         return new SprayFactorResult("gusts", "Wind gusts", status, reason, gust, "mph");
     }
 
-    private SprayFactorResult EvaluateTemperature(CurrentConditions current)
+    private SprayFactorResult EvaluateTemperature(Reading current)
     {
         var temperature = current.TemperatureFahrenheit;
         var (status, reason) = temperature switch
@@ -100,7 +136,7 @@ public sealed class SprayRuleEngine(SprayRuleOptions options, TimeProvider timeP
         return new SprayFactorResult("temperature", "Temperature", status, reason, temperature, "F");
     }
 
-    private SprayFactorResult? EvaluateHumidity(CurrentConditions current)
+    private SprayFactorResult? EvaluateHumidity(Reading current)
     {
         if (current.RelativeHumidityPercent is not { } humidity)
         {
@@ -119,7 +155,7 @@ public sealed class SprayRuleEngine(SprayRuleOptions options, TimeProvider timeP
         return new SprayFactorResult("humidity", "Relative humidity", status, reason, humidity, "%");
     }
 
-    private SprayFactorResult? EvaluateDeltaT(CurrentConditions current)
+    private SprayFactorResult? EvaluateDeltaT(Reading current)
     {
         if (current.RelativeHumidityPercent is not { } humidity)
         {
@@ -141,7 +177,7 @@ public sealed class SprayRuleEngine(SprayRuleOptions options, TimeProvider timeP
         return new SprayFactorResult("delta-t", "Delta T", status, reason, deltaT, "F");
     }
 
-    private SprayFactorResult? EvaluateInversion(CurrentConditions current, GeoCoordinate coordinate, DateTimeOffset now)
+    private SprayFactorResult? EvaluateInversion(Reading current, GeoCoordinate coordinate, DateTimeOffset now)
     {
         if (SolarCalculator.GetSunTimes(now, coordinate) is not { } sun)
         {
@@ -150,7 +186,7 @@ public sealed class SprayRuleEngine(SprayRuleOptions options, TimeProvider timeP
 
         var margin = TimeSpan.FromHours(options.InversionHoursAroundNight);
         var inInversionPeriod = now <= sun.Sunrise + margin || now >= sun.Sunset - margin;
-        var clearSky = IsClearSky(current.Summary);
+        var clearSky = IsClearSky(current.SkyText);
         var wind = current.WindSpeedMph;
 
         var (status, reason) = (inInversionPeriod, clearSky) switch
@@ -167,13 +203,13 @@ public sealed class SprayRuleEngine(SprayRuleOptions options, TimeProvider timeP
         return new SprayFactorResult("inversion", "Inversion risk", status, reason, null, string.Empty, IsEstimate: true);
     }
 
-    private SprayFactorResult EvaluateRain(CurrentConditions current, IReadOnlyList<HourlyForecastPoint> hourlyForecast, DateTimeOffset now)
+    private SprayFactorResult EvaluateRain(Reading current, IReadOnlyList<HourlyForecastPoint> hourlyForecast, DateTimeOffset now)
     {
         const string title = "Rain";
 
-        if (MentionsPrecipitation(current.Summary) && !IsChanceWording(current.Summary))
+        if (current.IsObservation && MentionsPrecipitation(current.SkyText) && !IsChanceWording(current.SkyText))
         {
-            return new SprayFactorResult("rain", title, SprayStatus.NoGo, $"Precipitation is being reported now ({current.Summary.ToLowerInvariant()}).", null, "%");
+            return new SprayFactorResult("rain", title, SprayStatus.NoGo, $"Precipitation is being reported now ({current.SkyText.ToLowerInvariant()}).", null, "%");
         }
 
         var windowEnd = now.AddHours(options.RainfastWindowHours);
@@ -242,4 +278,12 @@ public sealed class SprayRuleEngine(SprayRuleOptions options, TimeProvider timeP
 
     private static bool IsChanceWording(string text) =>
         text.Contains("chance", StringComparison.OrdinalIgnoreCase);
+
+    private sealed record Reading(
+        double TemperatureFahrenheit,
+        double? RelativeHumidityPercent,
+        double WindSpeedMph,
+        double? WindGustMph,
+        string SkyText,
+        bool IsObservation);
 }

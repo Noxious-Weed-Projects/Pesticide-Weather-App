@@ -7,6 +7,8 @@ namespace PesticideWeatherApp.App;
 
 public sealed class MainPageViewModel(IWeatherDashboardService dashboardService) : ObservableObject
 {
+    private const int HourlyItemsShown = 12;
+
     private Command? refreshCommand;
     private bool isBusy;
     private bool hasSnapshot;
@@ -196,7 +198,7 @@ public sealed class MainPageViewModel(IWeatherDashboardService dashboardService)
         AlertItems.ReplaceWith(snapshot.CustomAlerts.Select(MapCustomAlert));
         AlertItems.AddRange(snapshot.NwsAlerts.Select(MapNwsAlert));
         QuickFacts.ReplaceWith(CreateQuickFacts(snapshot.CurrentConditions));
-        HourlyItems.ReplaceWith(snapshot.HourlyForecast.Select(MapHourlyItem));
+        HourlyItems.ReplaceWith(snapshot.HourlyForecast.Take(HourlyItemsShown).Select(MapHourlyItem));
         DailyItems.ReplaceWith(snapshot.DailyForecast.Select(MapDailyItem));
         RaiseCollectionFlags();
     }

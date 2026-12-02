@@ -26,6 +26,7 @@ public static class ServiceRegistration
         services.AddSingleton(new SprayRuleOptions());
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<ISprayRuleEngine, SprayRuleEngine>();
+        services.AddSingleton<ISprayOutlookBuilder, SprayOutlookBuilder>();
         services.AddSingleton<INwsWeatherService, NwsWeatherService>();
         services.AddSingleton<IWeatherDashboardService, WeatherDashboardService>();
         services.AddSingleton<MainPageViewModel>();

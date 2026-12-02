@@ -6,6 +6,7 @@ public sealed record WeatherDashboardSnapshot(
     IReadOnlyList<NwsAlert> NwsAlerts,
     IReadOnlyList<CustomOperationalAlert> CustomAlerts,
     SprayVerdict SprayVerdict,
+    SprayOutlook SprayOutlook,
     IReadOnlyList<HourlyForecastPoint> HourlyForecast,
     IReadOnlyList<ForecastPeriod> DailyForecast,
     WeatherGraphicDescriptor CurrentGraphic,
