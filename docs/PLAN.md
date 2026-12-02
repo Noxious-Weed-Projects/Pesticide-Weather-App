@@ -93,7 +93,7 @@ Existing default differences to settle: the high-wind limit is 15 mph with no ca
 
 ## Milestones for version 0.1
 
-Milestones 1 to 6 are implemented, except place-name search in milestone 5: a location is entered as latitude and longitude or taken from the device.
+Milestones 1 to 7 are implemented and released as 0.1.0 (see [release notes](release-notes/0.1.0.md)), except place-name search in milestone 5: a location is entered as latitude and longitude or taken from the device.
 
 1. **Spray rule engine** — add humidity, gusts, Delta T, and inversion estimate to the Application project; return a verdict with reasons; full unit tests.
 2. **Spray windows** — apply the engine to the hourly forecast; next-window and 48-hour strip.
@@ -124,6 +124,6 @@ Design groundwork to do in 0.1 so this is not a rewrite later:
 
 ## Open decisions
 
-- **Version number.** The project is currently stamped 1.1.0 (`ApplicationDisplayVersion`, `Package.appxmanifest`, `artifacts/releases/v1.1.0`). This plan calls the US-only release 0.1. Either renumber the project or treat "0.1" as the name of this scope.
+- **Place-name search.** Choose a geocoding service so a field can be added by town or address instead of latitude and longitude.
 - **Default thresholds.** Confirm the table above, especially the 10 mph wind caution line.
 - **First Mesonet states.** Pick the states to approach for permission first.

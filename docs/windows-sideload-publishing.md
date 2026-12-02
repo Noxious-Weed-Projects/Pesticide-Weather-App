@@ -10,10 +10,10 @@ Produce a signed Windows MSIX package for `win-x64` that can be installed direct
 - Network access for package restore if the local NuGet cache is cold.
 
 ## Release Configuration
-- Project: [`src/PesticideWeatherApp.App/PesticideWeatherApp.App.csproj`](C:\Users\flax_\source\repos\Pesticide-Weather-App\src\PesticideWeatherApp.App\PesticideWeatherApp.App.csproj)
+- Project: [`src/PesticideWeatherApp.App/PesticideWeatherApp.App.csproj`](../src/PesticideWeatherApp.App/PesticideWeatherApp.App.csproj)
 - Package identity: `Flax.PesticideWeatherApp`
 - Publisher subject: `CN=Pesticide Weather App`
-- Default package version: `1.1.0.0`
+- Package version: `0.1.0.0`
 - Default runtime: `win-x64`
 - MSIX output: `artifacts\packages\windows\win-x64\`
 - Publish output: `artifacts\publish\windows\win-x64\`
@@ -27,8 +27,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\New-WindowsSigningCertificate
 
 2. Trust the exported `.cer` on each tester machine:
    - open `PesticideWeatherApp.WindowsSideload.cer`
-   - install it into `Current User\Trusted People`
-   - if Windows still warns, also install into `Current User\Trusted Root Certification Authorities` for local testing only
+   - choose **Local Machine** and install it into `Trusted People` (needs an administrator); Windows does not accept a package certificate that is trusted only for the current user
    - the publish script signs with the matching certificate in `Current User\My`; the exported `.pfx` is kept for backup/transfer
 
 ## Publish Command
@@ -64,21 +63,56 @@ dotnet publish .\src\PesticideWeatherApp.App\PesticideWeatherApp.App.csproj `
 ```
 
 ## Smoke Test Checklist
+Run these on the installed MSIX, not the debug build. The package keeps its data in a different place and has limits the debug build does not.
+
+Install
+- Uninstall any earlier build first. Windows will not install a lower version over a higher one (0.1.0 after 1.1.0).
 - Install the trusted certificate before opening the package.
-- Install the generated MSIX and confirm the app name, icon, publisher, and version look correct in Windows.
-- Launch the app at a location in the United States and verify the current conditions, alerts, hourly, and daily forecast sections populate.
-- Confirm the blocked flows:
-  - location denied
-  - location disabled
-  - location unavailable
-  - a location outside the United States
+- At least once per release, install on a machine or virtual machine that has never had the .NET SDK on it, following the release notes exactly. The package needs the .NET 11 Runtime and the Windows App Runtime, and a developer machine already has both.
+- Install the generated MSIX and confirm the app name, icon, publisher, and version (0.1.0.0) look correct in Windows.
+- Open Settings in the app and confirm the version line at the bottom reads 0.1.0.
+
+Dashboard
+- Launch the app at a location in the United States. Confirm the verdict card (Go, Caution or No-go), the spray factors with a reason each, the 48-hour outlook strip, current conditions, alerts, hourly, and daily sections populate.
+- Confirm the "Updated ... ago" line changes as the app sits open.
+
+Locations
+- Add a field by latitude and longitude. Confirm the dashboard switches to it and names it.
+- Close and reopen the app. Confirm the field is still saved and still in use.
+- Switch back to the device's location, then remove the field.
+- Add a field outside the United States (for example 51.5072, -0.1276). Confirm it is refused with the "outside the area served" message.
+
+Settings
+- Change a threshold (for example wind caution to 5 mph), save, and confirm the wind factor's wording and the verdict follow.
+- Switch units to Celsius and confirm the dashboard readings change. Restore defaults and save.
+
+Outage
+- With a good load on screen, disconnect the network and press Refresh. Confirm the "Not current" banner appears with the time of the saved data.
+- Reconnect. Confirm the banner clears within a few minutes without pressing Refresh.
+
+Location blocked
+- Deny location access to the app in Windows Settings, with no saved field in use. Confirm the app says location is needed and points to Locations.
+
+Uninstall
 - Confirm uninstall and reinstall work cleanly.
 
 ## Versioning Checklist
-- For v1.1, set `ApplicationDisplayVersion=1.1.0`, `ApplicationVersion=2`, `Version=1.1.0`, and `WindowsPackageVersion=1.1.0.0`.
-- Update `ApplicationDisplayVersion`, `ApplicationVersion`, `Version`, and `WindowsPackageVersion` together before each release.
+- For 0.1.0, `ApplicationDisplayVersion=0.1.0`, `ApplicationVersion=1`, `Version=0.1.0`, `WindowsPackageVersion=0.1.0.0`, and `Version="0.1.0.0"` on `Identity` in `Platforms/Windows/Package.appxmanifest`.
+- Update all five together before each release. The package version must go up with every release, or Windows will refuse to install it over the previous one.
 - Keep the package publisher subject aligned with the signing certificate subject.
-- Archive the generated MSIX, certificate thumbprint used for the build, and any release notes together.
+- Write the release notes in `docs/release-notes/<version>.md`.
+- Archive the generated MSIX, the public `.cer`, the certificate thumbprint used for the build, and the release notes together.
+
+## Publishing a GitHub Release
+- The files to attach are in `artifacts\packages\windows\win-x64\PesticideWeatherApp.App_<version>.0_Test\`:
+  - `PesticideWeatherApp.App_<version>.0_x64.msix`
+  - `PesticideWeatherApp.App_<version>.0_x64.cer`, the public certificate beside it
+  - `Dependencies\x64\Microsoft.WindowsAppRuntime.2.msix`, for machines that do not already have the Windows App Runtime
+- Keep those file names; the release notes refer to them.
+- Never attach or commit the `.pfx`; it holds the private signing key.
+- The package is not self-contained. The release notes must tell users to install the .NET 11 Runtime (x64) first.
+- Tag the release `v<version>`, for example `v0.1.0`, on the commit the package was built from.
+- Use the release notes file as the release description.
 
 ## Current Release Warnings
 - Expect a .NET 11 preview SDK notice while building and publishing.

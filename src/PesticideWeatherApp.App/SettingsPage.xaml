@@ -76,6 +76,7 @@
                         CornerRadius="16" />
             </HorizontalStackLayout>
             <Label Text="Restore defaults fills in the default values. Nothing changes until you save." FontSize="12" TextColor="#4E5A4E" />
+            <Label x:Name="VersionLabel" FontSize="12" TextColor="#4E5A4E" Margin="0,12,0,0" />
         </VerticalStackLayout>
     </ScrollView>
 </ContentPage>
