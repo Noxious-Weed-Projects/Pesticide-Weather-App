@@ -23,6 +23,9 @@ public static class ServiceRegistration
         services.AddSingleton<IGeofenceService, GeofenceService>();
         services.AddSingleton<IWeatherGraphicsBuilder, WeatherGraphicsBuilder>();
         services.AddSingleton<ICustomAlertService, CustomAlertService>();
+        services.AddSingleton(new SprayRuleOptions());
+        services.AddSingleton(TimeProvider.System);
+        services.AddSingleton<ISprayRuleEngine, SprayRuleEngine>();
         services.AddSingleton<INwsWeatherService, NwsWeatherService>();
         services.AddSingleton<IWeatherDashboardService, WeatherDashboardService>();
         services.AddSingleton<MainPageViewModel>();

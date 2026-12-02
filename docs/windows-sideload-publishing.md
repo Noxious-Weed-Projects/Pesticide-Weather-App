@@ -13,7 +13,7 @@ Produce a signed Windows MSIX package for `win-x64` that can be installed direct
 - Project: [`src/PesticideWeatherApp.App/PesticideWeatherApp.App.csproj`](C:\Users\flax_\source\repos\Pesticide-Weather-App\src\PesticideWeatherApp.App\PesticideWeatherApp.App.csproj)
 - Package identity: `Flax.PesticideWeatherApp`
 - Publisher subject: `CN=Pesticide Weather App`
-- Default package version: `1.0.0.0`
+- Default package version: `1.1.0.0`
 - Default runtime: `win-x64`
 - MSIX output: `artifacts\packages\windows\win-x64\`
 - Publish output: `artifacts\publish\windows\win-x64\`
@@ -75,9 +75,15 @@ dotnet publish .\src\PesticideWeatherApp.App\PesticideWeatherApp.App.csproj `
 - Confirm uninstall and reinstall work cleanly.
 
 ## Versioning Checklist
+- For v1.1, set `ApplicationDisplayVersion=1.1.0`, `ApplicationVersion=2`, `Version=1.1.0`, and `WindowsPackageVersion=1.1.0.0`.
 - Update `ApplicationDisplayVersion`, `ApplicationVersion`, `Version`, and `WindowsPackageVersion` together before each release.
 - Keep the package publisher subject aligned with the signing certificate subject.
 - Archive the generated MSIX, certificate thumbprint used for the build, and any release notes together.
+
+## Current Release Warnings
+- Expect a .NET 11 preview SDK notice while building and publishing.
+- Expect `NU1603` warnings from preview MAUI dependency resolution unless package versions are pinned differently.
+- Expect a warning about missing `mspdbcmf.exe`; symbol package generation is not required for this sideload release.
 
 ## Known Environment Notes
 - In restricted sandboxes, MSBuild may fail while reading `C:\Users\<user>\AppData\Local\Microsoft SDKs`. Run publish commands in a normal user shell if that happens.
