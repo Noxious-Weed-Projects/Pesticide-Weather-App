@@ -4,34 +4,65 @@ using PesticideWeatherApp.Domain;
 
 namespace PesticideWeatherApp.App;
 
-public sealed class MauiLocationService : ILocationService
+public sealed class MauiLocationService(TimeProvider timeProvider) : ILocationService
 {
+    private const string AccessOffMessage =
+        "Location access is turned off for Pesticide Weather App. Turn it on in Windows Settings under Privacy & security, Location.";
+
+    /// <summary>How long Windows is given to find the device.</summary>
+    private static readonly TimeSpan FixTimeout = TimeSpan.FromSeconds(15);
+
+    /// <summary>How long an earlier fix may stand in when a new one does not arrive in time.</summary>
+    private static readonly TimeSpan EarlierFixGoodFor = TimeSpan.FromHours(1);
+
+    private GeoCoordinate? earlierFix;
+    private DateTimeOffset earlierFixAt;
+
     public async Task<LocationAcquisitionResult> GetCurrentLocationAsync(CancellationToken cancellationToken)
     {
         try
         {
-            var lastKnown = await Geolocation.Default.GetLastKnownLocationAsync();
-            var location = lastKnown;
-
-            if (location is null)
+            // Ask Windows for permission before anything else. MAUI's "last known location" is never
+            // used: on Windows it may answer without the user's consent, with an approximate position,
+            // so a user who turned location off would still be located, and wrongly.
+            var permission = await MainThread.InvokeOnMainThreadAsync(Permissions.RequestAsync<Permissions.LocationWhenInUse>);
+            if (permission != PermissionStatus.Granted)
             {
-                location = await Geolocation.Default.GetLocationAsync(
-                    new GeolocationRequest(GeolocationAccuracy.Medium, TimeSpan.FromSeconds(10)),
-                    cancellationToken);
+                earlierFix = null;
+                return new LocationAcquisitionResult(LocationAvailability.PermissionDenied, null, AccessOffMessage);
             }
 
-            if (location is null)
+            Location? location;
+            try
             {
-                return new LocationAcquisitionResult(
-                    LocationAvailability.Unavailable,
-                    null,
-                    "The device location could not be determined. Turn on Windows location access and try again.");
+                location = await Geolocation.Default.GetLocationAsync(
+                    new GeolocationRequest(GeolocationAccuracy.Medium, FixTimeout),
+                    cancellationToken);
+            }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                // MAUI on Windows reports the request running out of time as a cancellation.
+                location = null;
+            }
+
+            var now = timeProvider.GetUtcNow();
+            if (location is not null)
+            {
+                earlierFix = new GeoCoordinate(location.Latitude, location.Longitude);
+                earlierFixAt = now;
+                return new LocationAcquisitionResult(LocationAvailability.Success, earlierFix, "Current GPS fix loaded.");
+            }
+
+            // Permission is still granted, so a fix this app obtained a short while ago is a fair stand-in.
+            if (earlierFix is not null && now - earlierFixAt <= EarlierFixGoodFor)
+            {
+                return new LocationAcquisitionResult(LocationAvailability.Success, earlierFix, "Earlier GPS fix used.");
             }
 
             return new LocationAcquisitionResult(
-                LocationAvailability.Success,
-                new GeoCoordinate(location.Latitude, location.Longitude),
-                "Current GPS fix loaded.");
+                LocationAvailability.Unavailable,
+                null,
+                "The device location could not be determined. Check that Windows location is turned on and try again.");
         }
         catch (FeatureNotSupportedException)
         {
@@ -42,17 +73,16 @@ public sealed class MauiLocationService : ILocationService
         }
         catch (FeatureNotEnabledException)
         {
+            earlierFix = null;
             return new LocationAcquisitionResult(
                 LocationAvailability.Disabled,
                 null,
-                "Location services are turned off. Enable Windows location for Pesticide Weather App.");
+                "Location services are turned off. Turn them on in Windows Settings under Privacy & security, Location.");
         }
         catch (PermissionException)
         {
-            return new LocationAcquisitionResult(
-                LocationAvailability.PermissionDenied,
-                null,
-                "Location permission was denied. Enable location access for the app.");
+            earlierFix = null;
+            return new LocationAcquisitionResult(LocationAvailability.PermissionDenied, null, AccessOffMessage);
         }
         catch (Exception exception)
         {
