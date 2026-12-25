@@ -19,3 +19,7 @@ dotnet test tests/PesticideWeatherApp.Tests/PesticideWeatherApp.Tests.csproj
 ```powershell
 dotnet build src/PesticideWeatherApp.App/PesticideWeatherApp.App.csproj -p:Platform=x64
 ```
+
+## License
+
+Released under the [MIT License](LICENSE).
